@@ -4,10 +4,12 @@
 
 - `server.test.mjs`: the real Worker code: codes, keys, syncing, what a kid may see, updater.
 - `model.test.mjs`: times, repeats, TBD, tournaments, leave times, a repeat across a clock change (pretend rule).
+- `duty.test.mjs`: who drives, busy times, clashes, suggestions, packing, and that moving or splitting an event keeps them.
+- `browser/drives.test.mjs`: the same on the screens, on a packed Saturday of 8 events.
 - `browser/app.test.mjs`: every feature by tapping, including adding an event quickly.
 - `browser/buttons.test.mjs`: the remaining buttons, and a check that every button in the code is tapped by a test.
 - `browser/phones.test.mjs`: several phones, one offline while both change the same event.
-- `browser/update.test.mjs`: updating from an older build, offline use.
+- `browser/update.test.mjs`: updating from an older build, offline use. `WG_OLD=folder` uses a real earlier `app.json` and `build.txt`.
 - `browser/tour.test.mjs`: every screen at every size and theme, notch, tap sizes, contrast, long names, empty, lots, Largest text.
 - `browser/live-check.mjs`: three made-up phones on the real test site. Needs one-time codes, see the top of the file. Clear the records after.
 
