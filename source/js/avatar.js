@@ -1,5 +1,5 @@
 /* copied from CrankPulse js/avatar.js (read only original) */
-/* Cartoon family members drawn as SVG, with clothes for hockey, rowing and volleyball in place of the bikes. A look is a small
+/* Cartoon family members drawn as SVG, with clothes for hockey, rowing, volleyball and cycling in place of the bikes. A look is a small
    object of list positions and names; fixLook checks every value against the lists. No photos. */
 (function (root) {
   const WG = root.WG = root.WG || {};
@@ -15,7 +15,7 @@ var BOY_ONLY = ['mohawk','undercut','flattop','mullet','quiff'];
 var BODIES = [['girl','Woman or girl'],['boy','Man or boy']];
 var BOY_HAIR = ['short','spiky','buzz','bald','curly','quiff','messy','afro','mohawk','undercut','sidepart','flattop','mullet','dreads','pixie','wavy'];
 var GLASS_STYLES = [['none','None'],['round','Round'],['square','Square'],['cat','Cat-eye'],['sun','Shades'],['heart','Hearts']];
-var ACC_STYLES = [['none','None'],['hockeyhelmet','Hockey helmet'],['visor','Rowing visor'],['cap','Cap'],['beanie','Beanie'],['headband','Headband'],['bow','Bow'],['phones','Headphones'],['party','Party hat'],['crown','Crown'],['viking','Viking helmet'],['wizard','Wizard hat']];
+var ACC_STYLES = [['none','None'],['hockeyhelmet','Hockey helmet'],['visor','Rowing visor'],['helmet','Bike helmet'],['cap','Cap'],['beanie','Beanie'],['headband','Headband'],['bow','Bow'],['phones','Headphones'],['party','Party hat'],['crown','Crown'],['viking','Viking helmet'],['wizard','Wizard hat']];
 /* fun ones: never picked by Random */
 var ACC_REWARD = ['party','crown','viking','wizard'];
 var TOP_STYLES = [['tee','T-shirt'],['hockey','Hockey jersey'],['rowing','Rowing suit'],['volleyball','Volleyball top'],['jersey','Striped jersey'],['hoodie','Hoodie']];
@@ -229,6 +229,14 @@ function accParts(kind, col, view) {
       PN('M-33,-178 C-20,-186 20,-186 33,-178', 'none', ' stroke="' + l + '" stroke-width="3" stroke-linecap="round"') +
       (view === 'front' ? P('M-31,-163 C-14,-169 14,-169 31,-163 L30,-141 C14,-136 -14,-136 -30,-141 Z', '#bfe6ff', 1.6).replace('/>', ' fill-opacity=".34"/>') : '') +
       R(-41, -154, 9, 16, 4, d, 2) + R(32, -154, 9, 16, 4, d, 2) + PN('M-36,-139 L-14,-119 M36,-139 L14,-119', 'none', ' stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round"');
+  }
+  if (kind === 'helmet') {
+    /* a road helmet: shell, vents, a small peak and the chin strap */
+    return P('M-39,-153 C-43,-214 43,-214 39,-153 C27,-160 -27,-160 -39,-153 Z', col, 2.4) +
+      PN('M-22,-196 C-14,-186 -12,-176 -13,-164 M0,-201 V-166 M22,-196 C14,-186 12,-176 13,-164', 'none', ' stroke="' + d + '" stroke-width="5" stroke-linecap="round"') +
+      PN('M-30,-185 C-22,-192 22,-192 30,-185', 'none', ' stroke="' + l + '" stroke-width="2.4" stroke-linecap="round" opacity=".8"') +
+      (view === 'front' ? P('M-34,-160 C-18,-153 18,-153 34,-160 L32,-155 C16,-149 -16,-149 -32,-155 Z', d, 2) : '') +
+      PN('M-35,-154 L-16,-123 M35,-154 L16,-123', 'none', ' stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"');
   }
   if (kind === 'visor') {
     /* a sun visor: a band with a long peak, hair showing on top */
@@ -471,7 +479,7 @@ function fullSVG(look, px, o) {
 }
 
   /* the same person dressed for a sport (event cards): the outfit in their own colours */
-  var KIT = { hockey: { top: 'hockey', acc: 'hockeyhelmet', bottom: 'pants' }, rowing: { top: 'rowing', acc: 'visor', bottom: 'shorts' }, volleyball: { top: 'volleyball', acc: 'headband', bottom: 'shorts' } };
+  var KIT = { hockey: { top: 'hockey', acc: 'hockeyhelmet', bottom: 'pants' }, rowing: { top: 'rowing', acc: 'visor', bottom: 'shorts' }, volleyball: { top: 'volleyball', acc: 'headband', bottom: 'shorts' }, cycling: { top: 'jersey', acc: 'helmet', bottom: 'shorts' } };
   WG.avatar = {
     bust: function (look, px) { return bustSVG(fixLook(look), px || 64); },
     full: function (look, px) { return fullSVG(fixLook(look), px || 160, {}); },

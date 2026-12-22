@@ -32,7 +32,7 @@
   let F = null, X = null, was = '', more = false;
   function add() {
     if (!M.people().length) return; X = null; more = false;
-    F = { who: [], sp: '', kd: 'practice', t: '', d: T.today(), s: '', pm: true, mode: 'time', end: '', e: '', p: null, early: null, rep: false, days: [], until: '', note: '' };
+    F = { who: [], sp: '', kd: 'practice', t: '', d: T.today(), s: '', pm: true, mode: 'time', end: '', e: '', p: null, early: null, rep: false, days: [], until: '', note: '', dr: '', rd: '' };
     open('Add an event');
   }
   function form(x) {
@@ -57,16 +57,22 @@
       (F.mode === 'time' ? '<div class="chips g6">' + Array.from({ length: 12 }, (_, i) => '<button data-h="' + (i + 1) + '"' + press(h != null && (h % 12 || 12) === i + 1) + ' aria-label="' + (i + 1) + ' o\'clock">' + (i + 1) + '</button>').join('') + '</div><div class="chips g6" style="margin-top:10px">' + ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map(m => '<button data-m="' + m + '"' + press(mi === m) + ' aria-label="' + m + ' minutes">:' + m + '</button>').join('') + '</div><div class="seg" style="margin-top:10px"><button data-pm="0"' + press(!F.pm) + '>am</button><button data-pm="1"' + press(F.pm) + '>pm</button></div>' : F.mode === 'tbd' ? '<p class="dim sm">It shows at the top of the day until you set a time.</p>' : '') +
       '<div class="lb">Where</div><div class="chips">' + places.map(p => '<button data-f="p" data-v="' + p.id + '"' + press(F.p === p.id) + '>' + U.esc(p.n) + '</button>').join('') + '<button data-f="p" data-v="new"' + press(F.p === 'new') + '>+ New place</button></div>' +
       (F.p === 'new' ? '<div class="row" style="align-items:flex-end"><label>Place name<input class="field" id="fPn" maxlength="60" placeholder="North rink" value="' + U.esc(F.pn || '') + '"></label><label>Drive minutes<input class="field" id="fPm" inputmode="numeric" maxlength="3" placeholder="20" value="' + U.esc(F.pm_ || '') + '"></label></div>' : '') +
+      (X ? '' : driver()) +
       (more ? '<div class="lb">Repeats every week</div><div class="seg"><button data-f="rep" data-v="0"' + press(!F.rep) + (X && X.rep ? ' disabled' : '') + '>No</button><button data-f="rep" data-v="1"' + press(F.rep) + '>Yes</button></div>' +
         (F.rep ? '<div class="chips g7">' + DN.map((n, i) => '<button data-day="' + i + '"' + press(F.days.indexOf(i) >= 0) + ' aria-label="' + T.DAY[(i + 1) % 7] + '">' + n + '</button>').join('') + '</div><label>Until (leave empty for no end)<input type="date" class="field" id="fU" min="' + F.d + '" value="' + U.esc(F.until) + '"></label>' : '') +
         (F.mode === 'time' ? '<label>Exact start<input type="time" class="field" id="fS" value="' + U.esc(F.s) + '"></label><label>Ends (if you know)<input type="time" class="field" id="fE" value="' + U.esc(F.e) + '"></label><label>Arrive early, in minutes<input class="field" id="fA" inputmode="numeric" maxlength="3" placeholder="' + D + '" value="' + (F.early == null ? '' : +F.early) + '"></label>' : '') +
         '<label>Note<textarea class="field" id="fN" maxlength="500" placeholder="White jersey, bring snacks">' + U.esc(F.note) + '</textarea></label>' : '<button class="btn" id="fMore" style="margin-top:14px">Repeat, end time, note</button>');
     bind(); sum();
   }
+  /* who drives, on a new event. For an event that is already there it is on its pop-up. */
+  function driver() {
+    const me = A().st().me.mem, l = WG.duty.drivers(), mine = l.filter(m => m.id === me).map(m => [m.id, 'I\'m driving']);
+    return '<div class="lb">Who is driving</div>' + chips('dr', mine.concat(l.filter(m => m.id !== me).map(m => [m.id, m.n]), [['ride', 'Ride with…'], ['none', 'No drive needed'], ['', 'Decide later']]), F.dr, 'g2') + (F.dr === 'ride' ? '<label>Who with?<input class="field" id="fRd" maxlength="40" autocomplete="off" placeholder="The neighbours" value="' + U.esc(F.rd) + '"></label>' : '');
+  }
   /* typed boxes into the form */
   function pull() {
     const g = (id, k, f) => { const e = $('#' + id); if (e) F[k] = f ? f(e.value) : e.value; };
-    g('fT', 't', v => v.trim()); g('fD', 'd', v => (T.ok(v) ? v : F.d)); g('fEnd', 'end', v => (T.ok(v) && v > F.d ? v : '')); g('fS', 's', v => (T.okT(v) ? v : '')); g('fE', 'e', v => (T.okT(v) ? v : '')); g('fU', 'until', v => (T.ok(v) ? v : '')); g('fN', 'note', v => v.trim()); g('fPn', 'pn', v => v.trim()); g('fPm', 'pm_', v => v.trim()); g('fA', 'early', v => (/^\d{1,3}$/.test(v.trim()) ? +v : null));
+    g('fT', 't', v => v.trim()); g('fD', 'd', v => (T.ok(v) ? v : F.d)); g('fEnd', 'end', v => (T.ok(v) && v > F.d ? v : '')); g('fS', 's', v => (T.okT(v) ? v : '')); g('fE', 'e', v => (T.okT(v) ? v : '')); g('fU', 'until', v => (T.ok(v) ? v : '')); g('fN', 'note', v => v.trim()); g('fRd', 'rd', v => v.trim()); g('fPn', 'pn', v => v.trim()); g('fPm', 'pm_', v => v.trim()); g('fA', 'early', v => (/^\d{1,3}$/.test(v.trim()) ? +v : null));
   }
   function bind() {
     const tap = (sel, f) => $$('#fm ' + sel).forEach(b => { b.onclick = () => { pull(); f(b); const id = [...b.attributes].filter(a => /^data-/.test(a.name)).map(a => '[' + a.name + '="' + a.value + '"]').join(''); paint(); const n = $('#fm ' + id); if (n) n.focus({ preventScroll: true }); }; });
@@ -93,9 +99,10 @@
     if (!F.who.length) return sum('Pick who it is for'); if (F.mode === 'time' && !F.s) return sum('Pick a start time, TBD or All day');
     if (F.p === 'new' && !F.pn) return sum('Name the new place'); if (F.p === 'new' && F.pm_ && !/^\d{1,3}$/.test(F.pm_)) return sum('Drive minutes should be a number');
     if (F.rep && F.until && F.until < F.d) return sum('The last date is before the first');
+    if (!X && F.dr === 'ride' && !F.rd) return sum('Type who the ride is with');
     if (F.p === 'new') { const have = M.places().find(p => p.n.toLowerCase() === F.pn.toLowerCase()); if (have) F.p = have.id; else { const id = 'p_' + U.rid(); M.put(id, Object.assign({ n: F.pn }, F.pm_ ? { m: +F.pm_ } : {})); F.p = id; } }
     const f = { who: F.who, sp: F.sp || 'other', kd: F.kd, t: F.kd === 'other' || F.sp === 'other' || !F.sp || (X && X.t) ? F.t : '', p: F.p, when: when(), early: F.early, rep: F.rep ? { days: F.days, until: F.until || undefined } : null, note: F.note };
-    if (!X) { const y = M.find(M.create(f)), c = y && WG.duty.clashOf(y); return done(c && c.length ? 'Added, but it clashes. See Drives.' : 'Added'); }
+    if (!X) { const y = M.find(M.create(f)); if (y && F.dr) WG.duty.first(y, F.dr === 'ride' ? { r: F.rd } : F.dr === 'none' ? { n: 1 } : { m: F.dr }, A().st().me.mem); const c = y && WG.duty.clashOf(y); return done(c && c.length ? 'Added, but it clashes. See Drives.' : 'Added'); }
     const x = X; if (!M.get(x.ev)) return gone();
     if (!x.rep) { M.edit(x, f, 'all'); return done('Saved'); }
     const e = M.get(x.ev), repCh = !U.same(Object.values(e.rep.days).sort(), F.days.slice().sort()) || (e.rep.until || '') !== F.until;

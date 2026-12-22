@@ -43,8 +43,8 @@
   function today() {
     const d = T.today(), list = M.on(d), tom = T.add(d, 1), later = M.on(tom);
     return '<div class="dayh">' + T.name(d) + ' <span>' + T.md(d) + '</span></div>' + WG.drives.newsHtml() + next() + WG.drives.strip(d, tom) + setup() +
-      (list.length ? list.map(card).join('') : '<p class="none">' + (M.all('e').length || !parent() ? 'Nothing on today.' : 'No events yet. Example: “Hockey practice, leave 4:55 pm”.') + '</p>') +
-      (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span></div>' + later.map(card).join('') : '');
+      (list.length ? list.map(WG.drives.claimCard).join('') : '<p class="none">' + (M.all('e').length || !parent() ? 'Nothing on today.' : 'No events yet. Example: “Hockey practice, leave 4:55 pm”.') + '</p>') +
+      (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span></div>' + later.map(WG.drives.claimCard).join('') : '');
   }
   function week() {
     const a = T.add(T.today(), off * 7), days = Array.from({ length: 7 }, (_, i) => T.add(a, i));

@@ -20,18 +20,18 @@
       ['I want to change something', 'Ask a parent. Kids\' phones show the schedule and who is driving. The only thing you can change is your own packing.', null, 'K']
     ]],
     ['drives', 'Drivers and packing', [
-      ['Say who is driving', 'Open <b>Drives</b> and tap <b>I\'ll drive</b>, or <b>Someone else</b> to pick a person or a ride with another family. You can also tap any event.', ['Open Drives', 'drives', ''], 'P'],
+      ['Say who is driving', 'Tap <b>I\'ll drive</b> under the event on Today or in <b>Drives</b>. <b>Someone else</b> picks another person or a ride with another family. When you add an event you can pick <b>Who is driving</b> right there.', ['Open Drives', 'drives', ''], 'P'],
       ['One way only', 'Tap the event. <b>Drop-off only</b> means the driver does not stay, and the way home still needs someone. <b>Someone else drives home</b> picks that person.', null, 'P'],
       ['The same driver every week', 'Pick the driver for one date, then tap <b>Same every Tuesday</b>. Dates you set one by one stay as they are.', null, 'P'],
       ['What is a clash?', 'One driver needed in two places, or one person at two events at once. Drives shows it with ideas: a free driver, a swap, or a ride. Nothing changes until you tap one.', null, 'P'],
-      ['There is no end time. How long is it?', 'For clashes, hockey counts as 75 min, rowing 90 min, volleyball 2 hours and anything else 1 hour. Those times say “about”. Set an end time to be exact.', null, 'P'],
+      ['There is no end time. How long is it?', 'For clashes, hockey counts as 75 min, rowing 90 min, volleyball 2 hours, cycling 90 min and anything else 1 hour. Those times say “about”. Set an end time to be exact.', null, 'P'],
       ['Someone took my drive', 'Today tells you, and who has it now. If two people take the same drive, the last one to tap has it.', null, 'P'],
       ['Who can drive?', 'Parents, unless you change it. Settings, <b>Family</b>, tap a person, then <b>Can drive the others</b>. A driver who is going to the event anyway is picked by itself.', ['Open Family', 'settings', 'people'], 'P'],
       ['Packing lists', 'Tap an event, then <b>Packing</b>, and tick things off. Add extras for that one event there. Each sport\'s list is in Settings, <b>Packing lists</b>.', ['Open Packing lists', 'settings', 'packs'], 'P'],
       ['Tick off my packing', 'Tap your event, then <b>Packing</b>. Tap each thing when it is in the bag. Your parents can see how far you are.', null, 'K']
     ]],
     ['family', 'Family, places and phones', [
-      ['Add a person or change a look', 'Settings, <b>Family</b>. Each person has one colour everywhere. On hockey, rowing and volleyball events they wear that sport\'s clothes.', ['Open Family', 'settings', 'people'], 'P'],
+      ['Add a person or change a look', 'Settings, <b>Family</b>. Each person has one colour everywhere. On hockey, rowing, volleyball and cycling events they wear that sport\'s clothes.', ['Open Family', 'settings', 'people'], 'P'],
       ['Set the drive time', 'Settings, <b>Places</b>. Type the minutes from home once and every event there uses it.', ['Open Places', 'settings', 'places'], 'P'],
       ['Be there earlier or later', 'Settings, <b>Arrive early</b> sets it for a sport. For one event: Edit, then Arrive early.', ['Open Arrive early', 'settings', 'sports'], 'P'],
       ['Add another phone', 'Settings, <b>Phones</b>, <b>Add a phone</b>. Pick whose phone it is and send them the code. It works once, for 48 hours.', ['Open Phones', 'settings', 'phones'], 'P'],

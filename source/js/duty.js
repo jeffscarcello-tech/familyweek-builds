@@ -1,7 +1,7 @@
 /* Who drives, who is busy when, clashes and what to do about them, and packing. No screens in here. */
 (function (root) {
   const WG = root.WG, M = WG.m, T = WG.t, U = WG.u, MIN = 60000;
-  const LEN = { hockey: 75, rowing: 90, volleyball: 120, other: 60 };   // minutes, when no end time is set
+  const LEN = { hockey: 75, rowing: 90, volleyball: 120, cycling: 90, other: 60 };   // minutes, when no end time is set
   const canDrive = m => !!m && (m.drv != null ? !!m.drv : m.role === 'parent');
   const drivers = () => M.people().filter(canDrive);
 
@@ -10,6 +10,8 @@
   /* the every-week driver that holds on this date: [a, b] or null */
   const standing = x => { if (!x.rep) return null; const p = x.key.split('_'); let hit = null; ((M.get('d_' + p[0]) || {}).all || []).forEach(q => { if (q[1] === (p[2] || 'a') && q[0] <= x.od) hit = [q[2], q[3]]; }); return hit; };
   const who = a => (a ? a.m || a.r || (a.n ? 'n' : a.same ? 's' : '') : 's');
+  /* the driver picked while adding an event: on that event, or on every date of a new repeat */
+  function first(x, a, w) { if (!x.rep) return set(x.key, { a, b: { same: 1 } }, w); const e = M.get(x.ev); M.put('d_' + x.key.split('_')[0], { all: Object.keys(e.rep.days).map(l => [T.monday(x.d), l, Object.assign({}, a, { w }), { same: 1 }]) }); }
   const isEvery = x => { const s = standing(x), q = plan(x); return !!s && who(s[0]) === who(q.a) && who(s[1]) === (q.split ? who(q.b) : 's'); };
   /* {a: there, b: home, split: the way home is set on its own, src: own, all (every week), auto (going anyway) or ''}
      try_ is a plan to try out without saving: {date key: {a, b}} */
@@ -22,7 +24,7 @@
   }
   /* '' when covered, else 'both', 'there' or 'home' */
   function need(x) {
-    if (x.x || M.over(x)) return ''; const p = x.p && M.get(x.p); if (p && p.m === 0) return '';
+    if (x.x || M.over(x)) return ''; const p = x.p && M.get(x.p); if ((p && p.m === 0) || (!p && x.kd === 'workout')) return '';   // at home
     const q = plan(x); if (q.a && q.b) return '';
     if (x.all && M.between(x.d, x.end).some(y => !y.all && !y.x && y.who.some(m => x.who.indexOf(m) >= 0))) return '';   // its games ask for drivers themselves
     return q.a ? 'home' : q.b ? 'there' : 'both';
@@ -75,10 +77,10 @@
   const apply = (t, w) => Object.keys(t).forEach(k => set(k, t[k], w));
 
   /* ---------- packing ---------- */
-  const BASIC = { hockey: ['Skates', 'Stick', 'Helmet', 'Gloves', 'Shin and elbow pads', 'Jersey and socks', 'Water bottle'], rowing: ['Water bottle', 'Warm layer', 'Rain jacket', 'Hat', 'Dry socks', 'Snack'], volleyball: ['Court shoes', 'Knee pads', 'Jersey', 'Hair tie', 'Water bottle'], other: [] };
+  const BASIC = { hockey: ['Skates', 'Stick', 'Helmet', 'Gloves', 'Shin and elbow pads', 'Jersey and socks', 'Water bottle'], rowing: ['Water bottle', 'Warm layer', 'Rain jacket', 'Hat', 'Dry socks', 'Snack'], volleyball: ['Court shoes', 'Knee pads', 'Jersey', 'Hair tie', 'Water bottle'], cycling: ['Bike', 'Helmet', 'Cycling shoes', 'Gloves', 'Spare tube and pump', 'Lights', 'Water bottles'], other: [] };
   const byO = (a, b) => (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1);
   function list(sp) {
-    const own = BASIC[sp].map((t, i) => { const id = 'i_' + sp + (i + 1), r = M.get(id); return M.raw(id, '_del') ? null : { id, t: r && r.t || t, o: i }; }).filter(Boolean), fixed = /^i_(hockey|rowing|volleyball|other)\d+$/;
+    const own = BASIC[sp].map((t, i) => { const id = 'i_' + sp + (i + 1), r = M.get(id); return M.raw(id, '_del') ? null : { id, t: r && r.t || t, o: i }; }).filter(Boolean), fixed = /^i_(hockey|rowing|volleyball|cycling|other)\d+$/;
     return own.concat(M.all('i').filter(r => r.sp === sp && r.t && !fixed.test(r.id)).sort(byO));
   }
   const extras = key => M.all('i').filter(r => r.k === key && r.t).sort(byO);
@@ -88,5 +90,5 @@
   const tick = (key, mem, it, on) => M.put('k_' + key, { [mem + '.' + it]: !!on });
   const packed = (x, mem) => { const l = things(x); return [l.filter(i => ticked(x.key, mem, i.id)).length, l.length]; };
 
-  WG.duty = { canDrive, drivers, plan, need, needs, set, every, isEvery, span, clashes, clashOf, clashFor, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
+  WG.duty = { canDrive, drivers, plan, need, needs, set, every, first, isEvery, span, clashes, clashOf, clashFor, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
 })(typeof window !== 'undefined' ? window : globalThis);

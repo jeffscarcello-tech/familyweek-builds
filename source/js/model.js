@@ -4,8 +4,8 @@
    keeps the letter, so notes, drivers and packing stay with their dates. */
 (function (root) {
   const WG = root.WG = root.WG || {}, U = WG.u, T = WG.t;
-  const SPORTS = [['hockey', 'Hockey', '🏒', 45], ['rowing', 'Rowing', '🚣', 20], ['volleyball', 'Volleyball', '🏐', 30], ['other', 'Something else', '📌', 10]];
-  const KINDS = [['practice', 'Practice'], ['game', 'Game'], ['tournament', 'Tournament'], ['other', 'Other']];
+  const SPORTS = [['hockey', 'Hockey', '🏒', 45], ['rowing', 'Rowing', '🚣', 20], ['volleyball', 'Volleyball', '🏐', 30], ['cycling', 'Cycling', '🚴', 10], ['other', 'Something else', '📌', 10]];
+  const KINDS = [['practice', 'Practice'], ['game', 'Game'], ['tournament', 'Tournament'], ['workout', 'Workout'], ['other', 'Other']];
   const COLORS = ['#ff9f43', '#5aa9ff', '#5fd07a', '#ff8ac4', '#b794ff', '#ffd166', '#3cc9c0', '#ff7d6e'];
   let base = {}, pend = {}, skew = 0, memo = {};
   const bump = () => { memo = {}; };
@@ -65,7 +65,7 @@
   }
 
   /* ---------- leave-by: start, minus arrive-early, minus the drive ---------- */
-  const early = sp => { const s = get('s_main'), v = s && s.early && s.early[sp]; return v != null ? v : (SPORTS.find(x => x[0] === sp) || SPORTS[3])[3]; };
+  const early = sp => { const s = get('s_main'), v = s && s.early && s.early[sp]; return v != null ? v : (SPORTS.find(x => x[0] === sp) || SPORTS[SPORTS.length - 1])[3]; };
   function times(x) {
     if (!x.s) return { why: x.tbd ? 'tbd' : 'all' };
     const start = T.at(x.d, x.s), ea = x.early != null ? x.early : early(x.sp), arrive = start - ea * 60000, p = x.p && get(x.p);
@@ -74,7 +74,7 @@
     return o;
   }
   const over = x => { const n = T.now(); if (!x.s) return x.end < T.today(); const t = times(x); return (t.end || t.start + 2 * 3600000) < n; };
-  const title = x => x.t || (x.sp === 'other' ? (x.kd === 'other' ? 'Event' : KINDS.find(k => k[0] === x.kd)[1]) : (SPORTS.find(s => s[0] === x.sp) || SPORTS[3])[1] + (x.kd === 'other' ? '' : ' ' + (KINDS.find(k => k[0] === x.kd) || KINDS[3])[1].toLowerCase()));
+  const title = x => x.t || (x.sp === 'other' ? (x.kd === 'other' ? 'Event' : KINDS.find(k => k[0] === x.kd)[1]) : (SPORTS.find(s => s[0] === x.sp) || SPORTS[SPORTS.length - 1])[1] + (x.kd === 'other' ? '' : ' ' + (KINDS.find(k => k[0] === x.kd) || KINDS[KINDS.length - 1])[1].toLowerCase()));
 
   /* ---------- changing events ---------- */
   const EV = ['who', 'sp', 'kd', 't', 'p', 'when', 'early', 'rep'];
@@ -160,7 +160,7 @@
 
   const M = WG.m = {
     SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, create, edit, remove, callOff, pack, slots,
-    sport: k => SPORTS.find(s => s[0] === k) || SPORTS[3],
+    sport: k => SPORTS.find(s => s[0] === k) || SPORTS[SPORTS.length - 1],
     people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
     color: m => COLORS[((m && +m.c) || 0) % COLORS.length],
     places: () => { const c = {}; all('e').forEach(e => { if (e.p) c[e.p] = (c[e.p] || 0) + 1; }); return all('p').sort((a, b) => (c[b.id] || 0) - (c[a.id] || 0) || String(a.n).localeCompare(b.n)); },

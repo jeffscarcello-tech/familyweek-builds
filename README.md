@@ -24,5 +24,6 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 `source/run-tests.sh` builds and runs everything, about a minute. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
 
 ## Recent changes
+- December 22, 2026: `dec22-t3`. Bottom of the Home Screen app fixed, cycling, workout, driver in the Add form and on Today.
 - December 22, 2026: `dec22-t2`, Worker `l3`. Stage 2: drivers, clashes, packing.
 - December 22, 2026: `dec22-t1`, Workers `l2` and `u1`. Stage 1, first test build.

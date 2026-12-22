@@ -13,7 +13,9 @@
   function applyTheme() { let t = st.theme; if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; const h = document.documentElement; h.dataset.theme = t; h.dataset.text = st.text || ''; $('meta[name=theme-color]').content = t === 'dark' ? '#1c1410' : '#fff3dc'; }
   applyTheme(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   /* iPhone Home Screen app: iOS can report the page 20 to 70 points shorter than the screen, which leaves a strip under the tabs */
-  function fullHeight() { const g = screen.height - innerHeight, on = navigator.standalone === true && innerHeight > innerWidth && g >= 20 && g <= 70; document.documentElement.style.setProperty('--ah', on ? screen.height + 'px' : 'auto'); }
+  /* only when the page starts at the very top of the screen. When it starts under the clock (no top inset) it is meant to be shorter,
+     and stretching it would push the tabs off the bottom */
+  function fullHeight() { const p = document.createElement('i'); p.style.cssText = 'position:absolute;visibility:hidden;height:var(--sat)'; document.body.appendChild(p); const top = p.offsetHeight; p.remove(); const g = screen.height - innerHeight, on = navigator.standalone === true && top > 0 && innerHeight > innerWidth && g >= 20 && g <= 70; document.documentElement.style.setProperty('--ah', on ? screen.height + 'px' : 'auto'); }
   fullHeight(); addEventListener('resize', fullHeight); addEventListener('pageshow', fullHeight);
   function fit(el, min) { el.style.fontSize = ''; let fs = parseFloat(getComputedStyle(el).fontSize); while (el.scrollWidth > el.clientWidth + 1 && fs > (min || 12)) { fs -= 1; el.style.fontSize = fs + 'px'; } }
 

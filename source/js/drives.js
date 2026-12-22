@@ -28,12 +28,17 @@
     return '<div class="card clash"><div class="crew"><span>' + WG.days.badge(m, '') + '<span>' + esc(m.n) + (c.a.drive && c.b.drive ? ' can\'t do both drives' : c.drive ? ' can\'t drive and be there' : ' is in two places at once') + '<small class="dim">' + when(c.a.x) + '</small></span></span></div><div class="list flat">' + row(c.a) + row(c.b) + '</div>' +
       g.list.map((o, j) => '<button class="btn" data-fix="' + i + '.' + j + '">' + esc(o.text) + '</button>').join('') + g.mine.map(x => '<button class="btn" data-lift="' + esc(x.key) + '">Find a ride for ' + esc(WG.days.names(x)) + '</button>').join('') + (g.list.length || g.mine.length ? '' : '<p class="dim sm">Tap one to move it or call it off.</p>') + '</div>';
   }
+  /* an event with "I'll drive" under it while it needs a driver */
+  function claimCard(x) {
+    const n = A().parent() && D.need(x); if (!n) return WG.days.card(x);
+    return '<div class="dv">' + WG.days.card(x) + '<div class="row">' + (D.canDrive(M.get(me())) ? '<button class="btn pri" data-mine="' + esc(x.key) + '">I\'ll drive' + ({ home: ' home', there: ' there' }[n] || '') + '</button>' : '') + '<button class="btn" data-pick="' + esc(x.key) + '">Someone else</button></div></div>';
+  }
   const range = () => [T.today(), T.add(T.today(), AHEAD - 1)];
   const byDay = (l, f) => { let d = ''; return l.map(x => { const day = x.d < T.today() ? T.today() : x.d, h = day !== d ? '<div class="dayh">' + (T.rel(day) === T.short(day) ? T.name(day) : T.rel(day)) + ' <span>' + (T.rel(day) === T.short(day) || T.rel(day) === T.name(day) ? T.md(day) : T.short(day)) + '</span></div>' : ''; d = day; return h + f(x); }).join(''); };
   function html() {
-    const [a, b] = range(), all = M.between(a, b).filter(x => !x.x && !M.over(x)), need = all.filter(D.need), cl = D.clashes(a, b), can = D.canDrive(M.get(me())), sort = l => l.slice().sort((p, q) => (p.d < q.d ? -1 : p.d > q.d ? 1 : 0)), set = sort(all.filter(x => !D.need(x) && line(x) && line(x).ic === '🚗'));
+    const [a, b] = range(), all = M.between(a, b).filter(x => !x.x && !M.over(x)), need = all.filter(D.need), cl = D.clashes(a, b), sort = l => l.slice().sort((p, q) => (p.d < q.d ? -1 : p.d > q.d ? 1 : 0)), set = sort(all.filter(x => !D.need(x) && line(x) && line(x).ic === '🚗'));
     return (cl.length ? '<div class="sec">' + U.n(cl.length, 'clash', 'clashes') + '</div>' + cl.slice(0, 20).map(clashHtml).join('') : '') +
-      (need.length ? '<div class="sec">' + U.n(need.length, 'drive needs', 'drives need') + ' a driver</div>' + byDay(sort(need), x => '<div class="dv">' + WG.days.card(x) + '<div class="row">' + (can ? '<button class="btn pri" data-mine="' + esc(x.key) + '">I\'ll drive' + ({ home: ' home', there: ' there' }[D.need(x)] || '') + '</button>' : '') + '<button class="btn" data-pick="' + esc(x.key) + '">Someone else</button></div></div>') : '') +
+      (need.length ? '<div class="sec">' + U.n(need.length, 'drive needs', 'drives need') + ' a driver</div>' + byDay(sort(need), claimCard) : '') +
       (set.length ? '<div class="sec">Covered</div>' + byDay(set, WG.days.card) : '') +
       (all.length ? (need.length || cl.length ? '' : '<p class="none">Every drive in the next two weeks has a driver.</p>') : '<p class="none">No drives in the next two weeks. Example: “Hockey practice, Pat drives, leave 4:55 pm”.</p>');
   }
@@ -49,9 +54,9 @@
 
   /* ---------- on an event's pop-up ---------- */
   function section(x) {
-    const l = line(x), par = A().parent(), q = D.plan(x), c = par ? D.clashOf(x) : []; let h = '';
+    const par = A().parent(), l = line(x) || (par && !x.x ? { ic: '🏠', t: 'No drive needed' } : null), q = D.plan(x), c = par ? D.clashOf(x) : []; let h = '';
     if (l) {
-      h += '<div class="lb">Driver</div><p class="drv' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + (q.src === 'auto' ? ' (going anyway)' : '') + '</p>' + c.map(k => '<p class="drv bad">⚠️ ' + esc(nm(k.mem) + ' also has ' + M.title(k.a.x.key === x.key ? k.b.x : k.a.x) + ' then') + '</p>').join('');
+      h += '<div class="lb">Who is driving</div><p class="drv' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + (q.src === 'auto' ? ' (going anyway)' : '') + '</p>' + c.map(k => '<p class="drv bad">⚠️ ' + esc(nm(k.mem) + ' also has ' + M.title(k.a.x.key === x.key ? k.b.x : k.a.x) + ' then') + '</p>').join('');
       if (par && !M.over(x)) {
         const n = D.need(x), can = D.canDrive(M.get(me())), full = q.a && !q.a.n && !q.split; h += '<div class="row">' + (n && can ? '<button class="btn pri" id="drMe">I\'ll drive' + ({ home: ' home', there: ' there' }[n] || '') + '</button>' : '') + '<button class="btn" id="drPick">' + (n === 'both' ? 'Someone else' : 'Change') + '</button></div>';
         if (full) h += '<div class="row"><button class="btn" id="drOff">Drop-off only</button><button class="btn" id="drHome">Someone else drives home</button></div>'; else if (q.split && q.a) h += '<div class="row"><button class="btn" id="drBoth">' + esc(q.a.r ? 'Same ride both ways' : one(q.a) + ' drives both ways') + '</button>' + (q.b ? '<button class="btn" id="drHome">Change who drives home</button>' : '') + '</div>';
@@ -118,5 +123,5 @@
   }
   const newsHtml = () => (A().st().news || []).map(n => '<div class="news" role="status"><span>🚗 ' + esc(n.t) + '</span><button class="btn" data-news="' + n.id + '">OK</button></div>').join('');
 
-  WG.drives = { html, bind, line, lineHtml, strip, section, bindSection, pick, pack, packLine, listsHtml, listSheet, watch, newsHtml };
+  WG.drives = { html, claimCard, bind, line, lineHtml, strip, section, bindSection, pick, pack, packLine, listsHtml, listSheet, watch, newsHtml };
 })();
