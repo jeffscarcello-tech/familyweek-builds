@@ -1,0 +1,16 @@
+// Checks the REAL test site with made-up phones: two for a parent, one for a kid. Needs three unused one-time codes (parent, parent, kid) for made-up people.
+// Run: WG_SITE=https://whosgotwhotest.shotpulse.app WG_CODES=AAAA,BBBB,CCCC node source/tests/browser/live-check.mjs   (clear the made-up records afterwards)
+import { chromium, phone, counter, layout, SHOTS } from './kit.mjs';
+const C = counter(), ok = C.log, site = { url: process.env.WG_SITE }, codes = (process.env.WG_CODES || '').split(','), browser = await chromium.launch();
+const nohdr = { extraHTTPHeaders: {} };
+async function join(code, desk) { const P = await phone(browser, site, null, { sw: true, now: 0, desk, ctx: Object.assign({}, nohdr, desk ? { viewport: { width: 1280, height: 800 } } : {}) }); P.page.setDefaultTimeout(20000); await P.page.fill('#jnCode', code); await P.tap('#jnGo'); await P.page.waitForSelector('.tabs'); return P; }
+const has = (P, t) => P.page.waitForFunction(t => document.querySelector('#main').textContent.includes(t), t, { timeout: 25000 }).then(() => true, () => false), at = (P, v) => P.tap('[data-v=' + v + ']');
+const A = await join(codes[0]), B = await join(codes[1], true), K = await join(codes[2]); ok(true, 'three phones joined with one-time codes');
+const add = async (P, who, h, title) => { await at(P, 'add'); await P.page.locator('.who button', { hasText: who }).click(); await P.tap('[data-f=d][data-v=pick]'); const d = await P.page.evaluate(() => __WG.WG.t.add(__WG.WG.t.today(), 1)); await P.page.fill('#fD', d); await P.page.dispatchEvent('#fD', 'change'); await P.tap('[data-h="' + h + '"]'); await P.page.locator('#sheetBody button', { hasText: 'Something else' }).click(); await P.page.locator('#fT').fill(title); await P.tap('#fmOk'); };
+await add(A, 'Kit', 6, 'Kit swim'); ok(await has(A, 'Kit swim'), 'event added'); await A.synced(); await at(B, 'today'); ok(await has(B, 'Kit swim'), 'second phone shows it without a reload'); await at(K, 'today'); ok(await has(K, 'Kit swim'), 'so does the kid');
+await add(A, 'Pat', 7, 'Pat only'); await A.synced(); ok(await has(B, 'Pat only'), 'a parent event reaches the other parent'); await K.page.reload(); await K.page.waitForSelector('.tabs'); ok(await has(K, 'Kit swim') && !(await K.page.evaluate(() => localStorage.getItem('wgw_data'))).includes('Pat only'), 'the kid phone never receives it');
+await A.page.waitForFunction(() => navigator.serviceWorker.controller); await A.ctx.setOffline(true); await A.page.reload(); ok(await has(A, 'Kit swim'), 'opens with no signal'); await add(A, 'Kit', 8, 'Added offline'); ok(await A.page.evaluate(() => __WG.WG.m.waiting()) > 0, 'an offline event waits'); await A.ctx.setOffline(false); ok(await has(B, 'Added offline'), 'and is sent when the signal is back');
+ok(await A.page.evaluate(() => __WG.liveBuild()) === await A.page.evaluate(() => __WG.APP.build), 'the app says it is the installed version');
+for (const [n, P] of [['phone', A], ['desktop', B]]) { ok(!(await layout(P.page)).length, n + ' layout', await layout(P.page)); await P.page.screenshot({ path: SHOTS + '/live-' + n + '.png' }); }
+for (const P of [A, B, K]) ok(!P.errs.filter(e => !/ERR_INTERNET|Failed to fetch/.test(e)).length, 'no page errors', P.errs);
+await browser.close(); process.exit(C.end());

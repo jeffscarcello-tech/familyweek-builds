@@ -71,4 +71,6 @@ ok(await run({}) === 'nothing_to_install', 'empty repo: nothing to install');
 ok(await run({ 'test/build.txt': 'b-1\n', 'test/app.json': mk({ app: 'crankpulse' }) }) === 'wrong_app', "another app's file is refused");
 ok(await run({ 'test/build.txt': 'b-1\n', 'test/app.json': mk() }) === 'installed b-1' && await run({ 'test/build.txt': 'b-1\n', 'test/app.json': mk() }) === 'up_to_date', 'a build installs once');
 const hk = await up.fetch(new Request('https://x/hook', { method: 'POST', body: '{}', headers: { 'X-Hub-Signature-256': 'sha256=bad' } }), { HOOK_SECRET: 'z', TEST_DB: DB }, { waitUntil() {} }); ok(hk.status === 401, 'a hook without the right signature is refused');
+{ const { default: L } = await import('../workers/loader.js'), E = { DB }, g = h => L.fetch(new Request('https://x/', { headers: h || {} }), E), r = await g(), r2 = await g({ 'If-None-Match': r.headers.get('ETag') });
+  ok(r.status === 200 && r2.status === 304 && [r, r2].every(x => /no-transform/.test(x.headers.get('Cache-Control')) && /no-cache/.test(x.headers.get('Cache-Control'))), 'the page tells Cloudflare to add nothing to it (seen on the real site)', [r.status, r2.status, r.headers.get('Cache-Control')]); }
 await site.close(); console.log('\n' + (n - fails) + ' of ' + n + ' passed'); process.exit(fails ? 1 : 0);

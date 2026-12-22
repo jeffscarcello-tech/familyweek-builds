@@ -1,6 +1,6 @@
 # Who's Got Who: build brief
 
-Status: **waiting for Jeff's yes.** Nothing is built and no resources exist yet.
+Status: **approved December 22, 2026.** Stage 1 is on the test site. See `STATUS.md` for what is installed.
 
 A private phone web app for one family of five with hockey, rowing and volleyball on the go. In five seconds it answers: who is where, when do we leave, and who is driving?
 
@@ -19,7 +19,7 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 | Emails | First names, times, places and drivers |
 | Phone alerts | None in stages 1 to 4. Changes show in the app and the emails |
 | Builds | Finished test builds are pushed to `main`. Live needs a separate yes |
-| Logo | Waiting: options A to D in `source/logo-options/` |
+| Logo | B, the question mark made of road (`source/icon.svg`). The other ideas are in `source/docs/logo-options/` |
 
 ## What we reuse
 | Part | From | Notes |
@@ -52,7 +52,8 @@ CrankPulse, Scarce and the report Workers are only read. Nothing of theirs chang
 - A phone with no signal keeps its edits, shows "1 change waiting", and sends them when it reconnects. Sending twice does no harm.
 
 ### Times
-- Events store Winnipeg wall-clock time (`America/Winnipeg`), so a 6:00 pm repeat stays 6:00 pm through the clock change.
+- Events store Winnipeg wall-clock time (`America/Winnipeg`), so a 6:00 pm repeat stays 6:00 pm.
+- Manitoba stopped changing its clocks on November 1, 2026 and stays at UTC-5. The app keeps that rule itself (`source/js/time.js`), so a phone with old software still shows the right times and gets a warning. Sources: https://gov.mb.ca/timechange and https://www.iana.org/time-zones/releases/2026e
 - Leave-by = start, minus arrive-early, minus drive minutes. With no drive minutes the card says "Add drive time" instead of guessing.
 - Arrive-early starts at hockey 45, rowing 20 and volleyball 30 minutes. Parents can change it per sport or event.
 - **TBD:** shown at the top of its day as "Time TBD". No leave-by and no clash until it has a time.
@@ -125,7 +126,7 @@ Live comes only after Jeff's yes in the chat.
 ## Tests
 - Made-up family with a packed Saturday of 8 events.
 - Two phones editing the same event, one offline: time against driver, driver against driver, and packing against cancel.
-- Moved game, cancelled game, broken link, empty calendar, changed IDs, and a weekly repeat across both clock changes.
+- Moved game, cancelled game, broken link, empty calendar, changed IDs, and a weekly repeat across both clock changes (tested with a pretend rule, since Manitoba no longer changes).
 - A kid's phone asking the server directly for someone else's event, a used invite code, a removed phone and a cancelled calendar link.
 - Every screen and pop-up at 375, 393 and 430 px both ways and at 1280 px, in light and dark, with a fake notch and home bar. Repeated with long names, no items, many items and Largest text.
 - Every button tapped, any page or console error fails, updating from an older build, tap size, contrast and VoiceOver names.

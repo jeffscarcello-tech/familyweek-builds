@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l1';
+const LOADER = 'l2';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -14,6 +14,7 @@ const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 's
 const SAFE = { 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP, 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const json = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: Object.assign({}, SAFE, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }) });
 const res = (body, type, extra) => new Response(body, { headers: Object.assign({}, SAFE, { 'Content-Type': type, 'Cache-Control': 'no-cache' }, extra || {}) });
+const KEEP = 'no-cache, no-transform';   // no-transform: Cloudflare must not add its visitor-counting script to the page
 const b64bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const sha = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
@@ -235,8 +236,8 @@ export default {
     if (!app) return res(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="${PLAIN};text-align:center"><h2>Almost ready</h2><p>The first version is being installed. Try again in a few minutes.</p>`, 'text/html; charset=utf-8');
     if (p === '/' || p === '/index.html') {
       const tag = '"' + app.ver + '"';
-      if (request.headers.get('If-None-Match') === tag) return new Response(null, { status: 304, headers: { ETag: tag, 'Cache-Control': 'no-cache' } });
-      return res(app.html, 'text/html; charset=utf-8', { ETag: tag });
+      if (request.headers.get('If-None-Match') === tag) return new Response(null, { status: 304, headers: { ETag: tag, 'Cache-Control': KEEP } });
+      return res(app.html, 'text/html; charset=utf-8', { ETag: tag, 'Cache-Control': KEEP });
     }
     if (p === '/sw.js') return res(app.sw, 'application/javascript; charset=utf-8');
     if (p === '/manifest.webmanifest') return res(app.manifest, 'application/manifest+json');
