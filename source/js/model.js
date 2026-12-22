@@ -1,7 +1,7 @@
 /* The family's records on this phone, and the dates they make.
    Every field of a record is saved on its own: base = what the server last said, pend = this phone's edits still waiting.
    A date of a repeating event has a key: root_<Monday of its week>_<letter of its weekday slot>. Moving Tuesdays to Wednesdays
-   keeps the letter, so notes (and later drivers and packing) stay with their dates. */
+   keeps the letter, so notes, drivers and packing stay with their dates. */
 (function (root) {
   const WG = root.WG = root.WG || {}, U = WG.u, T = WG.t;
   const SPORTS = [['hockey', 'Hockey', '🏒', 45], ['rowing', 'Rowing', '🚣', 20], ['volleyball', 'Volleyball', '🏐', 30], ['other', 'Something else', '📌', 10]];
@@ -91,6 +91,11 @@
     if (f.rep) { o.rep = { days: letters(null, f.rep.days) }; if (f.rep.until) o.rep.until = f.rep.until; let d = f.when.d; while (f.rep.days.indexOf(T.dow(d)) < 0) d = T.add(d, 1); o.when = Object.assign({}, f.when, { d }); }
     put(id, o); const key = f.rep ? slots(get(id), o.when.d, T.add(o.when.d, 7))[0][0] : id.slice(2); if (f.note) put('n_' + key, { t: f.note }); return key;
   }
+  /* a date that becomes another event brings its driver, packing ticks and extras along */
+  function carry(from, to) {
+    ['d', 'k'].forEach(k => { const c = Object.assign({}, get(k + '_' + from)); delete c.id; delete c.all; if (Object.keys(c).length) put(k + '_' + to, c); });
+    all('i').forEach(i => { if (i.k === from) put(i.id, { k: to }); });
+  }
   const newRep = (e, days, until) => { const r = { days: letters(e.rep && e.rep.days, days) }; if (until) r.until = until; if (e.rep && e.rep.one) r.one = e.rep.one; return r; };
   /* when weekdays move inside a week, the first and last weeks must not lose their date */
   function edges(e, rep, start) {
@@ -100,6 +105,8 @@
     if (rep.until && rep.until === e.rep.until) { const w2 = T.monday(rep.until); Object.keys(e.rep.days).forEach(l => { if (l in rep.days && T.add(w2, e.rep.days[l]) <= e.rep.until) { const d = T.add(w2, rep.days[l]); if (d > rep.until) rep.until = d; } }); }
     return s;
   }
+  /* a date that leaves its repeat takes the every-week driver with it */
+  const standing = (x, to) => { const p = x.key.split('_'), s = ((get('d_' + p[0]) || {}).all || []).filter(q => q[1] === (p[2] || 'a') && q[0] <= x.od).pop(); if (s) put('d_' + to, { a: s[2], b: s[3] }); };
   function edit(x, f, scope) {
     const e = get(x.ev), ch = {}; if (!e) return x.key;
     EV.forEach(k => { if (k === 'rep' || k === 'when' || f[k] === undefined) return; const was = k === 'who' ? e.who : k === 'early' ? (x.early === undefined ? null : x.early) : x[k]; if (!U.same(was, f[k])) ch[k] = f[k]; });
@@ -112,7 +119,7 @@
     }
     if (scope === 'one') {
       if (ch.who) {   // different people for one date: it becomes its own event
-        put('o_' + x.key, { gone: true }); return create(Object.assign({}, x, { when: wasW }, f, { rep: null, note: f.note !== undefined ? f.note : x.note }));
+        put('o_' + x.key, { gone: true }); const nk = create(Object.assign({}, x, { when: wasW }, f, { rep: null, note: f.note !== undefined ? f.note : x.note })); standing(x, nk); carry(x.key, nk); return nk;
       }
       if (moved) ch.when = f.when; if (Object.keys(ch).length) put('o_' + x.key, ch); return x.key;
     }
@@ -132,6 +139,9 @@
     put(e.id, { rep: Object.assign({}, e.rep, { until: T.add(x.od, -1) }) }); put(id, n);
     if (ch.who) { /* different people from here on: a new event, with the notes and one-date changes brought along */
       const ne = get(id), at = compact(T.monday(x.od)); ids('o').concat(ids('n')).forEach(i => { const p = i.split('_'); if (p[1] !== root_(e) || (p[2] || compact(e.rep.one || '')) < at) return; const c = Object.assign({}, get(i)); delete c.id; if (Object.keys(c).length) put(i[0] + '_' + root_(ne) + '_' + (p[2] ? p[2] + '_' + p[3] : compact(e.rep.one) + '_a'), c); });
+      const nk = k => { const p = k.split('_'); return p[0] === root_(e) && (p[1] || compact(e.rep.one || '')) >= at ? root_(ne) + '_' + (p[1] ? p[1] + '_' + p[2] : compact(e.rep.one) + '_a') : null; }, done = {};
+      ids('d').concat(ids('k')).map(i => i.slice(2)).concat(all('i').map(i => i.k || '')).forEach(k => { const t = nk(k); if (t && !done[k]) { done[k] = 1; carry(k, t); } });
+      const st = (get('d_' + root_(e)) || {}).all; if (st) put('d_' + root_(ne), { all: st });
       delete n.rep.one; put(id, { rep: Object.assign({}, n.rep) }); return root_(ne) + '_' + compact(T.monday(x.od)) + '_' + (x.key.split('_')[2] || 'a');
     }
     return x.key;
@@ -154,6 +164,8 @@
     people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
     color: m => COLORS[((m && +m.c) || 0) % COLORS.length],
     places: () => { const c = {}; all('e').forEach(e => { if (e.p) c[e.p] = (c[e.p] || 0) + 1; }); return all('p').sort((a, b) => (c[b.id] || 0) - (c[a.id] || 0) || String(a.n).localeCompare(b.n)); },
+    raw: (id, f) => { const c = cur(id, f); return c && c[0]; },
+    cache: (k, f) => { const i = '~' + k; return memo[i] !== undefined ? memo[i] : (memo[i] = f()); },   // forgotten at the next change
     /* ---- for the sync ---- */
     waiting: () => Object.keys(pend).length,
     outbox: n => Object.keys(pend).slice(0, n).map(k => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1), pend[k][0], pend[k][1]]; }),
@@ -162,6 +174,6 @@
     clock(server) { skew = Math.abs(server - Date.now()) > 3000 ? server - Date.now() : 0; },
     save: () => ({ base, pend, skew }), load(o) { base = (o && o.base) || {}; pend = (o && o.pend) || {}; skew = (o && o.skew) || 0; bump(); },
     /* every record in one list, for a backup file */
-    dump() { const o = {}; 'mpeons'.split('').forEach(k => all(k).forEach(r => { const c = Object.assign({}, r); delete c.id; o[r.id] = c; })); return o; }
+    dump() { const o = {}; 'mpeonsdik'.split('').forEach(k => all(k).forEach(r => { const c = Object.assign({}, r); delete c.id; o[r.id] = c; })); return o; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

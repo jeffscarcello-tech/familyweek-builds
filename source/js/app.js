@@ -4,7 +4,7 @@
   const WG = window.WG, M = WG.m, T = WG.t, U = WG.u, esc = U.esc, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const APP = { build: '__BUILD__', label: '__LABEL__' }, KEY = 'wgw_state', DATA = 'wgw_data';
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
-  const fresh = o => Object.assign({ v: 1, key: null, me: null, since: 0, support: '', theme: 'auto', text: '', updSeen: null, updTo: null, updTries: 0, lastBackup: null }, o || {});
+  const fresh = o => Object.assign({ v: 1, key: null, me: null, since: 0, support: '', theme: 'auto', text: '', updSeen: null, updTo: null, updTries: 0, lastBackup: null, mine: null, news: [] }, o || {});
   let st = fresh(read(KEY)), view = 'today', SG = '', sgTop = 0, full = false; M.load(read(DATA));
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); if (st.key) localStorage.setItem(DATA, JSON.stringify(M.save())); full = false; } catch (e) { if (!full) toast('This phone has no room to save. Keep the app open until changes are sent.', 6000); full = true; } }
   const parent = () => !!(st.me && st.me.role === 'parent');
@@ -33,7 +33,7 @@
 
   /* ---------- screens ---------- */
   const svg = p => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
-  const ICON = { today: svg('<circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15.5,14"/>'), week: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'), add: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'), settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>') };
+  const ICON = { today: svg('<circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15.5,14"/>'), week: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'), drives: svg('<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/>'), add: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'), settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>') };
   const h1 = '<h1>Who\'s Got <b>Who</b></h1>', logo = c => '<img' + (c ? ' class="' + c + '"' : '') + ' src="/icon.svg?v=' + APP.build + '" alt="">';
   function bar() {
     const n = M.waiting(), off = T.phoneOff(), a = [];
@@ -41,23 +41,23 @@
     if (off) a.push('This phone\'s clock is ' + T.mins(Math.abs(off)) + ' ' + (off < 0 ? 'behind' : 'ahead of') + ' Manitoba time. Update the phone\'s software to fix it.');
     return a.map(t => '<div class="sync">' + esc(t) + '</div>').join('');
   }
-  const bodyHtml = () => (view === 'settings' ? settingsHtml() : view === 'help' ? WG.help.html() : bar() + (view === 'week' ? WG.days.week() : WG.days.today()));
+  const bodyHtml = () => (view === 'settings' ? settingsHtml() : view === 'help' ? WG.help.html() : bar() + (view === 'week' ? WG.days.week() : view === 'drives' ? WG.drives.html() : WG.days.today()));
   let drawn = '';
   function render(top) {
     const app = $('#app'), id = view + (view === 'settings' ? SG : ''), om = $('#main'), keep = !top && om && render.id === id ? om.scrollTop : 0;
     if (!st.key) { render.id = ''; drawn = ''; app.innerHTML = joinHtml(); return bindJoin(); }
     if (!st.me || !st.me.role) { drawn = ''; app.innerHTML = '<div class="main"><div class="logo">' + logo() + h1 + '<p role="status">' + (WG.sync.state === 'off' ? 'No signal. It opens by itself when you are back online.' : 'Getting the schedule…') + '</p></div></div>'; return; }
     const me = M.get(st.me.mem), tab = (v, t) => '<button class="tab" data-v="' + v + '" aria-current="' + (view === v) + '">' + ICON[v] + t + '</button>'; drawn = bodyHtml();
-    app.innerHTML = '<div class="top">' + logo('tlogo') + h1 + (view === 'help' ? '' : '<button class="thelp" id="tHelp" aria-label="Help">?</button>') + (me ? '<button class="mebtn" id="tMe" aria-label="' + esc(me.n) + ', this phone">' + WG.avatar.av(me.n, M.color(me), me.look) + '</button>' : '') + '</div><div class="main" id="main">' + drawn + '</div><nav class="tabs" aria-label="Main">' + tab('today', 'Today') + tab('week', 'This week') + (parent() ? tab('add', 'Add') : '') + tab('settings', 'Settings') + '</nav>';
+    app.innerHTML = '<div class="top">' + logo('tlogo') + h1 + (view === 'help' ? '' : '<button class="thelp" id="tHelp" aria-label="Help">?</button>') + (me ? '<button class="mebtn" id="tMe" aria-label="' + esc(me.n) + ', this phone">' + WG.avatar.av(me.n, M.color(me), me.look) + '</button>' : '') + '</div><div class="main" id="main">' + drawn + '</div><nav class="tabs" aria-label="Main">' + tab('today', 'Today') + tab('week', 'This week') + (parent() ? tab('add', 'Add') + tab('drives', 'Drives') : '') + tab('settings', 'Settings') + '</nav>';
     $$('.tab').forEach(b => { b.onclick = () => { const v = b.dataset.v; if (v === 'add') return WG.events.add(); SG = ''; sgTop = 0; WG.days.reset(); view = v; render(true); }; });
     if ($('#tHelp')) $('#tHelp').onclick = () => WG.help.open(view); if ($('#tMe')) $('#tMe').onclick = () => (parent() ? WG.people.person(st.me.mem) : go('settings'));
     if (view === 'settings') bindSettings(); else if (view === 'help') WG.help.mount(); else WG.days.bind($('#main'));
     $$('#main .big').forEach(e => fit(e)); render.id = id; if (keep) $('#main').scrollTop = keep;
   }
   /* draw again only when something on the screen is different, so nothing jumps or loses its place */
-  function refresh() { if (!st.key || !st.me || !st.me.role || !drawn) return render(); if (view === 'help') return; if (bodyHtml() !== drawn) render(); }
+  function refresh() { if (WG.sync.state === 'ok') WG.drives.watch(); if (view === 'drives' && !parent()) view = 'today'; if (!st.key || !st.me || !st.me.role || !drawn) return render(); if (view === 'help') return; if (bodyHtml() !== drawn) render(); }
   function go(v, part) { view = v; SG = part || ''; render(true); }
-  setInterval(() => { if (document.visibilityState === 'visible' && (view === 'today' || view === 'week')) refresh(); }, 15000);
+  setInterval(() => { if (document.visibilityState === 'visible' && (view === 'today' || view === 'week' || view === 'drives')) refresh(); }, 15000);
 
   /* ---------- joining ---------- */
   const iosTab = () => /iPhone|iPad/.test(navigator.userAgent) && navigator.standalone === false;
@@ -87,7 +87,7 @@
   /* ---------- settings: a short menu, each part on its own page ---------- */
   function settingsHtml() {
     const seg = (id, k, arr, cur) => '<div class="seg" id="' + id + '">' + arr.map(o => '<button data-' + k + '="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>').join('') + '</div>', P = parent(), W = WG.people;
-    const parts = (P ? [['people', '👪', 'Family', 'Names, colours, looks, sports', W.familyHtml()], ['places', '📍', 'Places', 'Rinks and gyms, with drive times', W.placesHtml()], ['sports', '⏰', 'Arrive early', 'How long before the start', W.sportsHtml()], ['phones', '📱', 'Phones', 'Add or remove a phone', W.phonesHtml()]] : []).concat([
+    const parts = (P ? [['people', '👪', 'Family', 'Names, colours, looks, sports', W.familyHtml()], ['places', '📍', 'Places', 'Rinks and gyms, with drive times', W.placesHtml()], ['packs', '🎒', 'Packing lists', 'What to bring for each sport', WG.drives.listsHtml()], ['sports', '⏰', 'Arrive early', 'How long before the start', W.sportsHtml()], ['phones', '📱', 'Phones', 'Add or remove a phone', W.phonesHtml()]] : []).concat([
       ['look', '🎨', 'Look and text size', 'Light or dark, larger text', '<div class="card"><h2>Look</h2>' + seg('themeSeg', 't', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], st.theme) + '<p class="dim sm">Auto follows the phone.</p></div><div class="card"><h2>Text size</h2>' + seg('textSeg', 'tx', [['', 'Normal'], ['l', 'Large'], ['xl', 'Largest']], st.text || '') + '<p class="dim sm">For this phone only.</p></div>']],
       P ? [['backup', '💾', 'Backup', 'Save or restore a file', '<div class="card"><h2>Backup</h2><p class="dim sm">The schedule is kept online and on every phone. A file is an extra copy. It has names, places and times in it, so keep it private.</p><div class="list"><button class="item" id="sFile"><span class="l"><b>Save a backup file</b><small>' + (st.lastBackup ? 'Last saved ' + T.short(T.wall(st.lastBackup).d) : 'Not saved yet') + '</small></span><span class="r">›</span></button><button class="item" id="sRs"><span class="l"><b>Restore from a file</b><small>Puts back what is in the file. Newer events stay.</small></span><span class="r">›</span></button></div><input type="file" id="sRsF" accept=".json,application/json" hidden></div>']] : [],
       [['app', '⚙️', 'App', 'Version ' + esc(APP.label) + ', updates, help, problems', '<div class="card"><h2>App</h2><div class="list"><div class="item"><span class="l"><b>Version</b><small id="verLine">' + esc(APP.label) + ' (' + esc(APP.build) + ')</small></span></div><button class="item" id="sUpd"><span class="l"><b>Check for updates</b><small id="updSmall" role="status">Looks for a newer version</small></span></button><button class="item" id="sRep"><span class="l"><b>Report a problem</b><small>Your version and phone type are added for you</small></span></button><button class="item" id="sHelp"><span class="l"><b>Help and FAQ</b><small>Answers you can search, with or without signal</small></span><span class="r">›</span></button></div></div>']]);
@@ -113,8 +113,8 @@
   }
   function restore(text) {
     let b; try { b = JSON.parse(text); } catch (e) {} if (!b || b.app !== 'whosgotwho' || !b.data || typeof b.data !== 'object') return toast('That is not a Who\'s Got Who backup');
-    const ids = Object.keys(b.data).filter(i => /^[mpeons]_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/.test(i) && b.data[i] && typeof b.data[i] === 'object'), n = k => ids.filter(i => i[0] === k).length, w = T.wall(+b.at || 0);
-    sheet('<h3>Restore this backup?</h3><p>From ' + T.short(w.d) + ' at ' + T.clock(w.t) + ': ' + U.n(n('m'), 'person', 'people') + ', ' + U.n(n('p'), 'place') + ' and ' + U.n(n('e'), 'event') + '.</p><p class="dim">Those go back to how they were, on every phone. Anything added since stays.</p><div class="row"><button class="btn" id="rsNo">Cancel</button><button class="btn pri" id="rsOk">Restore</button></div>');
+    const ids = Object.keys(b.data).filter(i => /^[mpeonsdik]_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/.test(i) && b.data[i] && typeof b.data[i] === 'object'), n = k => ids.filter(i => i[0] === k).length, w = T.wall(+b.at || 0);
+    sheet('<h3>Restore this backup?</h3><p>From ' + T.short(w.d) + ' at ' + T.clock(w.t) + ': ' + U.n(n('m'), 'person', 'people') + ', ' + U.n(n('p'), 'place') + ' and ' + U.n(n('e'), 'event') + ', with drivers and packing.</p><p class="dim">Those go back to how they were, on every phone. Anything added since stays.</p><div class="row"><button class="btn" id="rsNo">Cancel</button><button class="btn pri" id="rsOk">Restore</button></div>');
     $('#rsNo').onclick = closeSheet; $('#rsOk').onclick = () => { ids.forEach(i => { const o = Object.assign({}, b.data[i], { _del: false }); if (i === st.me.mem) o.role = 'parent'; M.put(i, o); }); closeSheet(); render(); toast('Restored'); };
   }
 

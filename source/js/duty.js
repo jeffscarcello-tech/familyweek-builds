@@ -1,0 +1,92 @@
+/* Who drives, who is busy when, clashes and what to do about them, and packing. No screens in here. */
+(function (root) {
+  const WG = root.WG, M = WG.m, T = WG.t, U = WG.u, MIN = 60000;
+  const LEN = { hockey: 75, rowing: 90, volleyball: 120, other: 60 };   // minutes, when no end time is set
+  const canDrive = m => !!m && (m.drv != null ? !!m.drv : m.role === 'parent');
+  const drivers = () => M.people().filter(canDrive);
+
+  /* ---------- who drives ---------- */
+  const alive = a => (a && (a.m ? M.get(a.m) : a.r || a.n) ? a : null);
+  /* the every-week driver that holds on this date: [a, b] or null */
+  const standing = x => { if (!x.rep) return null; const p = x.key.split('_'); let hit = null; ((M.get('d_' + p[0]) || {}).all || []).forEach(q => { if (q[1] === (p[2] || 'a') && q[0] <= x.od) hit = [q[2], q[3]]; }); return hit; };
+  const who = a => (a ? a.m || a.r || (a.n ? 'n' : a.same ? 's' : '') : 's');
+  const isEvery = x => { const s = standing(x), q = plan(x); return !!s && who(s[0]) === who(q.a) && who(s[1]) === (q.split ? who(q.b) : 's'); };
+  /* {a: there, b: home, split: the way home is set on its own, src: own, all (every week), auto (going anyway) or ''}
+     try_ is a plan to try out without saving: {date key: {a, b}} */
+  function plan(x, try_) {
+    const r = M.get('d_' + x.key) || {}, o = (try_ && try_[x.key]) || {}; let a = o.a || r.a, b = o.b || r.b, src = a ? 'own' : '';
+    const s = a ? null : standing(x); if (s) { a = s[0]; if (!o.b && !r.b) b = s[1]; src = 'all'; }
+    const w = a && a.w; if (!a) { const m = x.who.find(i => canDrive(M.get(i))); if (m) { a = { m }; src = 'auto'; } }
+    a = alive(a); if (a && a.n) return { a, b: a, split: false, src, w };
+    const split = !!b && !b.same; return { a, b: split ? alive(b) : a, split, src, w, wb: split ? b.w : w };
+  }
+  /* '' when covered, else 'both', 'there' or 'home' */
+  function need(x) {
+    if (x.x || M.over(x)) return ''; const p = x.p && M.get(x.p); if (p && p.m === 0) return '';
+    const q = plan(x); if (q.a && q.b) return '';
+    if (x.all && M.between(x.d, x.end).some(y => !y.all && !y.x && y.who.some(m => x.who.indexOf(m) >= 0))) return '';   // its games ask for drivers themselves
+    return q.a ? 'home' : q.b ? 'there' : 'both';
+  }
+  const needs = (from, to) => M.between(from, to).filter(need);
+  const set = (key, o, w) => { const v = {}; ['a', 'b'].forEach(f => { if (o[f]) v[f] = Object.assign({}, o[f], { w }); }); M.put('d_' + key, v); };
+  /* the same driver on this weekday from this date on. Dates that were set one by one stay as they are. */
+  function every(x, w) {
+    const p = x.key.split('_'), id = 'd_' + p[0], l = p[2] || 'a', q = plan(x), c = a => Object.assign({}, a || {}, { w }), old = ((M.get(id) || {}).all || []).filter(s => !(s[1] === l && s[0] >= x.od));
+    M.put(id, { all: old.concat([[x.od, l, c(q.a), q.split ? c(q.b) : { same: 1 }]]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) });
+  }
+
+  /* ---------- when people are busy ---------- */
+  function span(x) { const t = M.times(x); if (!t.start) return null; const guess = t.end == null, end = guess ? t.start + (LEN[x.sp] || 60) * MIN : t.end, dr = (t.drive || 0) * MIN; return { start: t.start, arrive: t.arrive, end, guess, dr, leave: t.arrive - dr, home: end + dr }; }
+  function busy(list, try_) {
+    const out = [];
+    list.forEach(x => {
+      if (x.x) return; const s = span(x); if (!s) return; const q = plan(x, try_), add = (mem, from, to, go, drive) => out.push({ mem, x, from, to, go, drive, s }), dm = q.a && q.a.m, hm = q.b && q.b.m;
+      x.who.forEach(m => (m === dm || m === hm ? add(m, s.leave, s.home, true, true) : add(m, s.arrive, s.end, true, false)));
+      if (dm && x.who.indexOf(dm) < 0) add(dm, s.leave, q.split ? s.arrive + s.dr : s.home, false, true);
+      if (q.split && hm && x.who.indexOf(hm) < 0) add(hm, s.end - s.dr, s.home, false, true);
+    });
+    return out;
+  }
+  const hits = (a, b) => (a.x.p && a.x.p === b.x.p ? a.go && b.go && a.s.start < b.s.end && b.s.start < a.s.end : a.from < b.to && b.from < a.to);
+  /* [{id, mem, a, b, drive}]: a and b are the two busy times, the earlier first */
+  function find(from, to, try_) {
+    const by = {}, out = [], seen = {}; busy(M.between(T.add(from, -1), T.add(to, 1)), try_).forEach(c => (by[c.mem] = by[c.mem] || []).push(c));
+    Object.keys(by).forEach(mem => { const l = by[mem].sort((a, b) => a.from - b.from); l.forEach((a, i) => { for (let j = i + 1; j < l.length && l[j].from < a.to + 864e5; j++) { const b = l[j]; if (a.x.key === b.x.key || !hits(a, b)) continue; if ((a.x.d > to || a.x.end < from) && (b.x.d > to || b.x.end < from)) continue; const id = mem + ':' + [a.x.key, b.x.key].sort().join('+'); if (!seen[id]) { seen[id] = 1; out.push({ id, mem, a, b, drive: a.drive || b.drive }); } } }); });
+    return out.sort((a, b) => a.a.from - b.a.from || (a.id < b.id ? -1 : 1));
+  }
+  const clashes = (from, to) => M.cache('clash' + from + to, () => find(from, to)).filter(c => !M.over(c.a.x) && !M.over(c.b.x));
+  const clashOf = x => (x.x || !x.s ? [] : clashes(x.d, x.d).filter(c => c.a.x.key === x.key || c.b.x.key === x.key));
+  /* what stops this person from driving there and home: another event, or null when free */
+  function clashFor(mem, x, try_) { const c = find(x.d, x.d, try_ || { [x.key]: { a: { m: mem }, b: { same: 1 } } }).find(k => k.mem === mem && (k.a.x.key === x.key || k.b.x.key === x.key)); return c ? (c.a.x.key === x.key ? c.b.x : c.a.x) : null; }
+
+  /* ---------- what to do about a clash: a free driver, then a swap, then not staying, (then a ride, offered by the screen) ---------- */
+  function suggest(c) {
+    const days = [c.a.x.d, c.b.x.d].sort(), before = {}; find(days[0], days[1]).forEach(k => { before[k.id] = 1; });
+    const good = t => { const after = find(days[0], days[1], t); return !after.some(k => k.id === c.id || !before[k.id]); };
+    const out = [], name = m => M.get(m).n, on = (m, x) => { const q = plan(x); return [q.a && q.a.m === m, q.b && q.b.m === m]; };
+    const give = (x, from, to) => { const l = on(from, x); return l[0] && l[1] ? { a: { m: to }, b: { same: 1 } } : l[0] ? { a: { m: to }, b: plan(x).split ? plan(x).b || {} : { same: 1 } } : { b: { m: to } }; };
+    const mine = [c.a.x, c.b.x].filter(x => x.who.indexOf(c.mem) < 0 && on(c.mem, x).some(Boolean)), others = drivers().filter(m => m.id !== c.mem).map(m => m.id), say = x => M.title(x) + (c.a.x.sp === c.b.x.sp ? ' (' + U.list(x.who.map(name)) + ')' : '');
+    const add = (kind, t, text) => { if (out.length < 3 && !out.some(o => o.kind === 'free' && kind !== 'free') && good(t)) out.push({ kind, t, text }); };
+    mine.forEach(x => others.forEach(d => add('free', { [x.key]: give(x, c.mem, d) }, name(d) + ' drives ' + say(x))));
+    mine.forEach(x => others.forEach(d => { M.between(T.add(days[0], -1), T.add(days[1], 1)).forEach(z => { if (z.key === c.a.x.key || z.key === c.b.x.key || z.x || !z.s || z.who.indexOf(d) >= 0 || !on(d, z).some(Boolean) || M.over(z)) return; add('swap', { [x.key]: give(x, c.mem, d), [z.key]: give(z, d, c.mem) }, name(d) + ' drives ' + say(x) + ', ' + name(c.mem) + ' drives ' + say(z)); }); }));
+    mine.forEach(x => { const q = plan(x); if (q.split || !q.a) return; add('back', { [x.key]: { b: { m: c.mem } } }, name(c.mem) + ' drops off ' + say(x) + ' and comes back'); others.forEach(d => { add('home', { [x.key]: { b: { m: d } } }, name(d) + ' drives home from ' + say(x)); add('there', { [x.key]: { a: { m: d }, b: { m: c.mem } } }, name(d) + ' drives to ' + say(x) + ', ' + name(c.mem) + ' drives home'); }); });
+    return { list: out, mine };
+  }
+  const apply = (t, w) => Object.keys(t).forEach(k => set(k, t[k], w));
+
+  /* ---------- packing ---------- */
+  const BASIC = { hockey: ['Skates', 'Stick', 'Helmet', 'Gloves', 'Shin and elbow pads', 'Jersey and socks', 'Water bottle'], rowing: ['Water bottle', 'Warm layer', 'Rain jacket', 'Hat', 'Dry socks', 'Snack'], volleyball: ['Court shoes', 'Knee pads', 'Jersey', 'Hair tie', 'Water bottle'], other: [] };
+  const byO = (a, b) => (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1);
+  function list(sp) {
+    const own = BASIC[sp].map((t, i) => { const id = 'i_' + sp + (i + 1), r = M.get(id); return M.raw(id, '_del') ? null : { id, t: r && r.t || t, o: i }; }).filter(Boolean), fixed = /^i_(hockey|rowing|volleyball|other)\d+$/;
+    return own.concat(M.all('i').filter(r => r.sp === sp && r.t && !fixed.test(r.id)).sort(byO));
+  }
+  const extras = key => M.all('i').filter(r => r.k === key && r.t).sort(byO);
+  const things = x => list(x.sp).concat(extras(x.key).map(r => Object.assign({ extra: true }, r)));
+  const packers = x => { const p = x.who.filter(m => (M.get(m).sports || []).indexOf(x.sp) >= 0); return p.length ? p : x.who; };
+  const ticked = (key, mem, it) => !!(M.get('k_' + key) || {})[mem + '.' + it];
+  const tick = (key, mem, it, on) => M.put('k_' + key, { [mem + '.' + it]: !!on });
+  const packed = (x, mem) => { const l = things(x); return [l.filter(i => ticked(x.key, mem, i.id)).length, l.length]; };
+
+  WG.duty = { canDrive, drivers, plan, need, needs, set, every, isEvery, span, clashes, clashOf, clashFor, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
+})(typeof window !== 'undefined' ? window : globalThis);

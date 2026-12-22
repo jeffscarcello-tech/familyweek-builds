@@ -12,15 +12,15 @@
     kv.push(['Place', p ? p.n + (p.a ? '\n' + p.a : '') + (p.m != null ? '\n' + T.mins(p.m) + ' drive' : '') : 'Not set']);
     if (x.rep) { const e = M.get(x.ev); kv.push(['Repeats', U.list(Object.values(e.rep.days).sort().map(d => DN[d])) + (e.rep.until ? ' until ' + T.short(e.rep.until) : ' every week')]); }
     if (x.note) kv.push(['Note', x.note]);
-    A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' +
+    A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' + WG.drives.section(x) + '<div class="gap"></div>' +
       (par && t.why === 'drive' && p ? '<button class="btn" id="evDrive">Add drive time</button><p></p>' : '') +
       (p && p.a ? '<a class="btn" id="evMap" target="_blank" rel="noopener noreferrer" href="https://maps.apple.com/?daddr=' + encodeURIComponent(p.a) + '">Directions</a>' : '') +
-      (par ? '<div class="row"><button class="btn" id="evOff">' + (x.x ? 'Back on' : 'Call it off') + '</button><button class="btn bad" id="evDel">Delete</button></div><div class="row"><button class="btn pri" id="evEdit">Edit</button></div>' : ''));
-    if (!par) return;
+      (par ? '<div class="row"><button class="btn" id="evOff">' + (x.x ? 'Back on' : 'Call it off') + '</button><button class="btn bad" id="evDel">Delete</button></div><div class="row"><button class="btn' + (WG.duty.need(x) ? '' : ' pri') + '" id="evEdit">Edit</button></div>' : ''));
+    WG.drives.bindSection(x); if (!par) return;
     if ($('#evDrive')) $('#evDrive').onclick = () => WG.people.place(p.id);
     $('#evOff').onclick = () => { if (!M.find(key)) return gone(); M.callOff(x, !x.x); A().closeSheet(); A().render(); A().toast(x.x ? 'Back on' : 'Called off. It stays on the list, crossed out.'); };
     $('#evEdit').onclick = () => { const y = M.find(key); if (!y) return gone(); form(y); };
-    $('#evDel').onclick = () => (x.rep ? scope('Delete which ones?', x, s => del(x, s), true) : A().ask('Delete this event?', 'It goes from every phone, with its note.', 'Delete', () => del(x, 'all')));
+    $('#evDel').onclick = () => (x.rep ? scope('Delete which ones?', x, s => del(x, s), true) : A().ask('Delete this event?', 'It goes from every phone, with its note, driver and packing.', 'Delete', () => del(x, 'all')));
   }
   function del(x, s) { M.remove(x, s); A().closeSheet(); A().render(); A().toast('Deleted'); }
   function scope(title, x, cb, bad) {
@@ -95,7 +95,7 @@
     if (F.rep && F.until && F.until < F.d) return sum('The last date is before the first');
     if (F.p === 'new') { const have = M.places().find(p => p.n.toLowerCase() === F.pn.toLowerCase()); if (have) F.p = have.id; else { const id = 'p_' + U.rid(); M.put(id, Object.assign({ n: F.pn }, F.pm_ ? { m: +F.pm_ } : {})); F.p = id; } }
     const f = { who: F.who, sp: F.sp || 'other', kd: F.kd, t: F.kd === 'other' || F.sp === 'other' || !F.sp || (X && X.t) ? F.t : '', p: F.p, when: when(), early: F.early, rep: F.rep ? { days: F.days, until: F.until || undefined } : null, note: F.note };
-    if (!X) { M.create(f); return done('Added'); }
+    if (!X) { const y = M.find(M.create(f)), c = y && WG.duty.clashOf(y); return done(c && c.length ? 'Added, but it clashes. See Drives.' : 'Added'); }
     const x = X; if (!M.get(x.ev)) return gone();
     if (!x.rep) { M.edit(x, f, 'all'); return done('Saved'); }
     const e = M.get(x.ev), repCh = !U.same(Object.values(e.rep.days).sort(), F.days.slice().sort()) || (e.rep.until || '') !== F.until;

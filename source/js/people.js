@@ -11,17 +11,18 @@
   let P = null;
   function person(id) {
     const m = id ? M.get(id) : null, me = A().st().me; if (id && !m) return;
-    P = m ? { n: m.n, role: m.role || 'kid', c: m.c || 0, sports: (m.sports || []).slice(), look: m.look || null } : { n: '', role: 'kid', c: free(), sports: [], look: WG.avatar.random() };
+    P = m ? { n: m.n, role: m.role || 'kid', drv: m.drv == null ? null : !!m.drv, c: m.c || 0, sports: (m.sports || []).slice(), look: m.look || null } : { n: '', role: 'kid', drv: null, c: free(), sports: [], look: WG.avatar.random() };
     const was = JSON.stringify(P), self = me && me.mem === id;
     const paint = () => {
       const n = $('#psN'); if (n) P.n = n.value;
       $('#ps').innerHTML = '<div class="crew" style="justify-content:center"><button class="btn" id="psLook" style="width:auto;gap:12px">' + WG.avatar.av(P.n, M.COLORS[P.c % 8], P.look) + 'Change look</button></div>' +
         '<label>First name<input class="field" id="psN" maxlength="30" autocomplete="off" value="' + U.esc(P.n) + '"></label><div class="lb">This is a</div><div class="seg">' + [['parent', 'Parent'], ['kid', 'Kid']].map(o => '<button data-role="' + o[0] + '"' + press(P.role === o[0]) + (self ? ' disabled' : '') + '>' + o[1] + '</button>').join('') + '</div>' +
+        '<div class="lb">Can drive the others</div><div class="seg">' + [['1', 'Yes'], ['0', 'No']].map(o => '<button data-drv="' + o[0] + '"' + press(WG.duty.canDrive(P) === (o[0] === '1')) + '>' + o[1] + '</button>').join('') + '</div>' +
         '<div class="lb">Colour</div><div class="sw s4">' + M.COLORS.map((c, i) => '<button data-col="' + i + '" style="background:' + c + '" aria-label="' + ['Orange', 'Blue', 'Green', 'Pink', 'Purple', 'Yellow', 'Teal', 'Red'][i] + '"' + press(P.c % 8 === i) + '></button>').join('') + '</div>' +
         '<div class="lb">Sports</div><div class="chips">' + M.SPORTS.slice(0, 3).map(s => '<button data-sp="' + s[0] + '"' + press(P.sports.indexOf(s[0]) >= 0) + '>' + s[1] + '</button>').join('') + '</div>';
       $('#psLook').onclick = () => { P.n = $('#psN').value; look(P.look, l => { P.look = l; reopen(); }, reopen); };
       const tap = (k, f) => $$('#ps [data-' + k + ']').forEach(b => { b.onclick = () => { f(b.dataset[k]); paint(); }; });
-      tap('role', v => { P.role = v; }); tap('col', v => { P.c = +v; }); tap('sp', v => { const i = P.sports.indexOf(v); if (i >= 0) P.sports.splice(i, 1); else P.sports.push(v); });
+      tap('role', v => { P.role = v; }); tap('drv', v => { P.drv = v === '1'; }); tap('col', v => { P.c = +v; }); tap('sp', v => { const i = P.sports.indexOf(v); if (i >= 0) P.sports.splice(i, 1); else P.sports.push(v); });
     };
     const save = () => { P.n = $('#psN').value.trim(); if (!P.n) { $('#psErr').textContent = 'Enter a first name'; return; } const o = Object.assign({}, P); if (!m) o.o = Date.now(); M.put(id || 'm_' + U.rid(), o); A().closeSheet(); A().render(); A().toast('Saved'); };
     const reopen = () => {
@@ -84,6 +85,7 @@
     const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };   // only one part of Settings is on the page
     $$('[data-mem]').forEach(b => { b.onclick = () => person(b.dataset.mem); }); on('fmAdd', () => person(null));
     $$('[data-plc]').forEach(b => { b.onclick = () => place(b.dataset.plc); }); on('plAdd', () => place(null)); on('phAdd', invite);
+    $$('[data-pl]').forEach(b => { b.onclick = () => WG.drives.listSheet(b.dataset.pl); });
     $$('[data-spt]').forEach(b => { b.onclick = () => { const s = b.dataset.spt, cur = String(M.early(s)); A().choose('Arrive early', [0, 5, 10, 15, 20, 30, 45, 60, 75, 90].map(n => [String(n), n ? T.mins(n) : 'On time']), cur, v => { const o = M.get('s_main'); M.put('s_main', { early: Object.assign({}, o && o.early, { [s]: +v }) }); A().render(); }); }; });
   }
   WG.people = { familyHtml, placesHtml, sportsHtml, phonesHtml, bind, phones, person, place, invite };

@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l2';
+const LOADER = 'l3';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -34,8 +34,12 @@ const FIELDS = {
   o: ['sp', 'kd', 't', 'p', 'when', 'early', 'x', 'gone', '_del'],
   n: ['t', '_del'],
   s: ['early', '_del'],
+  d: ['a', 'b', 'all', '_del'],
+  i: ['sp', 'k', 't', 'o', '_del'],
+  k: ['_del'],   // and one field per tick, see TICK
 };
-const ID_RE = /^([mpeons])_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/;
+const ID_RE = /^([mpeonsdik])_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/;
+const TICK = /^(m_[A-Za-z0-9]{1,24})\.i_[A-Za-z0-9]{1,24}$/;   // person.thing to pack
 
 let ready = false;
 async function ensure(db) {
@@ -66,7 +70,7 @@ const putField = (db, id, f, v, u, by) => db.prepare(`INSERT INTO fld (id, f, v,
   WHERE excluded.u > fld.u OR (excluded.u = fld.u AND excluded.by > fld.by)`).bind(id, f, JSON.stringify(v), u, by);
 function cleanChange(c) {
   if (!Array.isArray(c) || c.length < 4) return null;
-  const [id, f, v] = c, m = ID_RE.exec(id || ''); if (!m || FIELDS[m[1]].indexOf(f) < 0 || v === undefined) return null;
+  const [id, f, v] = c, m = ID_RE.exec(id || ''); if (!m || v === undefined || (FIELDS[m[1]].indexOf(f) < 0 && !(m[1] === 'k' && TICK.test(f) && typeof v === 'boolean'))) return null;
   if (JSON.stringify(v).length > 4000) return null;
   const u = Math.floor(+c[3]); if (!(u > 1.6e12)) return null;
   return { id, f, v, u: Math.min(u, Date.now() + 5000) };   // a phone with a fast clock cannot win for ever
@@ -86,23 +90,27 @@ async function whoIs(request, env) {
 /* ---------- what a kid's phone may see: only events that include them ---------- */
 const day = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
 const monday = s => { const t = day(s), w = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - w * 864e5).toISOString().slice(0, 10).replace(/-/g, ''); };
-function kidView(rows, mem) {
+function kidSees(rows, mem) {
   const rec = {}; rows.forEach(r => { (rec[r.id] = rec[r.id] || {})[r.f] = parse(r.v); });
   const spans = {}, ok = new Set(), places = new Set();
   for (const id in rec) { const e = rec[id]; if (id[0] !== 'e' || e._del || !Array.isArray(e.who) || e.who.indexOf(mem) < 0 || !e.when || !/^\d{4}-\d\d-\d\d$/.test(e.when.d || '')) continue;
     ok.add(id); if (e.p) places.add(e.p); const root = e.root || id.slice(2);
     (spans[root] = spans[root] || []).push(e.rep ? [monday(e.when.d), /^\d{4}-\d\d-\d\d$/.test(e.rep.until || '') ? monday(e.rep.until) : '99999999'] : null); }
-  for (const id in rec) { if (id[0] !== 'o' && id[0] !== 'n') continue;
-    const p = id.split('_'), sp = spans[p[1]]; if (!sp) continue;
-    if (p.length === 2 || sp.some(x => x && p[2] >= x[0] && p[2] <= x[1])) { ok.add(id); if (rec[id].p) places.add(rec[id].p); } }
-  return rows.filter(r => r.id[0] === 'm' || r.id[0] === 's' || ok.has(r.id) || places.has(r.id));
+  /* a date key (root, or root_week_letter) that belongs to this kid */
+  const date = k => { const p = String(k).split('_'), sp = spans[p[0]]; return !!sp && (p.length === 1 || sp.some(x => x && p[1] >= x[0] && p[1] <= x[1])); };
+  for (const id in rec) { if ('ondk'.indexOf(id[0]) >= 0 && date(id.slice(2))) { ok.add(id); if (rec[id].p) places.add(rec[id].p); }
+    if (id[0] === 'i' && (rec[id].k == null || date(rec[id].k))) ok.add(id); }
+  return { date, rows: rows.filter(r => (r.id[0] === 'm' || r.id[0] === 's' || ok.has(r.id) || places.has(r.id)) && (r.id[0] !== 'k' || r.f.startsWith(mem + '.'))) };
 }
+const everything = async db => (await db.prepare('SELECT id, f, v, u, by, s FROM fld ORDER BY s').all()).results || [];
 const out = rows => rows.map(r => [r.id, r.f, parse(r.v, null), r.u, r.by]);
 async function sync(env, me, b) {
   const db = env.DB, list = Array.isArray(b.changes) ? b.changes.slice(0, 300) : [], st = [], drop = [];
   let refused = 0;
+  /* a kid may only tick their own packing, on their own events */
+  const kid = me.role !== 'parent' && list.length ? kidSees(await everything(db), me.mem) : null, tick = c => (c && c.id[0] === 'k' && c.f.startsWith(me.mem + '.') && kid.date(c.id.slice(2)) ? c : null);
   for (const raw of list) {
-    const c = me.role === 'parent' ? cleanChange(raw) : null;
+    const c = me.role === 'parent' ? cleanChange(raw) : tick(cleanChange(raw));
     if (!c || (c.id === me.mem && ((c.f === 'role' && c.v !== 'parent') || (c.f === '_del' && c.v)))) { refused++; continue; }   // nobody can lock themselves out
     if (c.id[0] === 'm' && c.f === '_del' && c.v) drop.push(c.id);
     st.push(putField(db, c.id, c.f, c.v, c.u, me.id));
@@ -113,8 +121,8 @@ async function sync(env, me, b) {
   const base = { ok: true, me: who, refused, now: Date.now(), support: env.SUPPORT_EMAIL || '' };
   if (since === t) return Object.assign(base, { rows: [], top: t });
   if (me.role !== 'parent') {
-    const all = (await db.prepare('SELECT id, f, v, u, by, s FROM fld ORDER BY s').all()).results || [];
-    return Object.assign(base, { full: true, rows: out(kidView(all, me.mem)), top: all.length ? all[all.length - 1].s : 0 });
+    const all = await everything(db);
+    return Object.assign(base, { full: true, rows: out(kidSees(all, me.mem).rows), top: all.length ? all[all.length - 1].s : 0 });
   }
   const rows = (await db.prepare('SELECT id, f, v, u, by, s FROM fld WHERE s > ?1 ORDER BY s LIMIT 1000').bind(since > t ? 0 : since).all()).results || [];
   return Object.assign(base, { full: since > t, rows: out(rows), more: rows.length === 1000, top: rows.length ? rows[rows.length - 1].s : t });
