@@ -1,0 +1,50 @@
+/* parts copied from CrankPulse js/help.js (read only original): sections, search, jump buttons */
+(function () {
+  const WG = window.WG, U = WG.u, A = () => WG.app, $ = s => document.querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  /* [id, title, [[question, answer, [button, screen, part]?]]] ; P = parents only */
+  const S = [
+    ['start', 'The basics', [
+      ['What does Today show?', 'The big box is the next time someone has to leave. Under it is everything on today, then tomorrow. Tap an event for its details.'],
+      ['How is the leave time worked out?', 'Start time, less how early you like to be there, less the drive. A 6:00 pm practice, 45 min early, with a 20 min drive means leave at 4:55 pm.'],
+      ['Why is there no leave time on an event?', 'It has no place, the place has no drive time, or the time is still TBD. Tap the event to see which.'],
+      ['Which time does it use?', 'Manitoba time, even if the phone is somewhere else. Manitoba stopped changing its clocks in November 2026. If a phone\'s clock is an hour off, the app says so: update the phone\'s software.'],
+      ['Does it work with no signal?', 'Yes. You see the last copy, and changes you make wait on the phone. They send by themselves when the signal is back.']
+    ]],
+    ['events', 'Events', [
+      ['Add an event', 'Tap <b>Add</b>, then who, what, the day, the time and the place. Tap <b>Add event</b>. Known places need no typing.', null, 'P'],
+      ['An event that repeats', 'In Add, tap <b>Repeat, end time, note</b>, then Repeats every week: <b>Yes</b>. Pick the days, and a last date if there is one.', null, 'P'],
+      ['Change one date or all of them', 'Tap the event, then <b>Edit</b>. For a repeating event you are asked: only that date, that one and all later, or all of them. Notes stay with their date, even when the day or time moves.', null, 'P'],
+      ['The time is not known yet', 'Pick <b>TBD</b> under Starts. The event shows at the top of its day until you set a time.', null, 'P'],
+      ['Tournaments', 'Pick <b>All day</b> and set the first and last day. It shows on each day. Add each game as its own event when you know the times.', null, 'P'],
+      ['Call it off or delete?', '<b>Call it off</b> keeps the event on the list, crossed out, so everyone sees it. <b>Delete</b> takes it away on every phone.', null, 'P'],
+      ['I want to change something', 'Ask a parent. Kids\' phones show the schedule but cannot change it.', null, 'K']
+    ]],
+    ['family', 'Family, places and phones', [
+      ['Add a person or change a look', 'Settings, <b>Family</b>. Each person has one colour everywhere. On hockey, rowing and volleyball events they wear that sport\'s clothes.', ['Open Family', 'settings', 'people'], 'P'],
+      ['Set the drive time', 'Settings, <b>Places</b>. Type the minutes from home once and every event there uses it.', ['Open Places', 'settings', 'places'], 'P'],
+      ['Be there earlier or later', 'Settings, <b>Arrive early</b> sets it for a sport. For one event: Edit, then Arrive early.', ['Open Arrive early', 'settings', 'sports'], 'P'],
+      ['Add another phone', 'Settings, <b>Phones</b>, <b>Add a phone</b>. Pick whose phone it is and send them the code. It works once, for 48 hours.', ['Open Phones', 'settings', 'phones'], 'P'],
+      ['A lost or old phone', 'Settings, <b>Phones</b>, tap it, then <b>Remove</b>. It stops getting the schedule at once, and clears itself the next time it is online.', ['Open Phones', 'settings', 'phones'], 'P'],
+      ['Make the text larger', 'Settings, <b>Look and text size</b>: Normal, Large or Largest.', ['Open Look', 'settings', 'look']]
+    ]],
+    ['private', 'Privacy and problems', [
+      ['Who can see our schedule?', 'Only phones that joined with a code from a parent. There are no public pages. Parents see everything. A kid\'s phone gets only the events that include them.'],
+      ['What is kept?', 'First names, colours, looks, places, events and notes. They are kept online and on each connected phone. No photos, no ads, no tracking.'],
+      ['Backup', 'Settings, <b>Backup</b> saves a file with everything in it, and can put it back.', ['Open Backup', 'settings', 'backup'], 'P'],
+      ['Something is wrong', 'Settings, App, <b>Report a problem</b>. Say what happened and what you expected.', ['Open App', 'settings', 'app']]
+    ]]
+  ];
+  const TAB = { today: 'start', week: 'events', settings: 'family' }, H = { from: 'settings', open: null, q: '' };
+  const mine = q => !q[3] || q[3] === (A().parent() ? 'P' : 'K');
+  function html() {
+    return '<button class="btn" id="hpBack" style="margin-bottom:12px">‹ Back</button><div class="card"><h2>Help and FAQ</h2><input class="field" id="hpQ" type="search" placeholder="Search the answers" aria-label="Search the answers" autocomplete="off" value="' + U.esc(H.q) + '"><p class="dim" id="hpNone" role="status" hidden>No answers match. Try another word, or Report a problem in Settings.</p></div>' +
+      S.map(s => '<details class="card hsec" data-s="' + s[0] + '"' + (H.open === s[0] ? ' open' : '') + '><summary><h2>' + s[1] + '</h2></summary>' + s[2].filter(mine).map(q => '<details class="hq"><summary>' + q[0] + '</summary><div class="ha">' + q[1] + (q[2] ? '<p><button class="btn" data-go="' + q[2][1] + '" data-part="' + q[2][2] + '">' + q[2][0] + ' ›</button></p>' : '') + '</div></details>').join('') + '</details>').join('');
+  }
+  function filter() {
+    const w = H.q.trim().toLowerCase().split(/\s+/).filter(Boolean); let any = 0;
+    $$('.hsec').forEach(sec => { let n = 0; $$('.hq', sec).forEach(d => { const hit = w.every(x => d.textContent.toLowerCase().includes(x)); d.hidden = !hit; if (hit) n++; d.open = !!w.length && hit; }); sec.hidden = !n; sec.open = w.length ? n > 0 : sec.dataset.s === H.open; any += n; });
+    $('#hpNone').hidden = !!any;
+  }
+  function mount() { $('#hpBack').onclick = () => A().go(H.from); const q = $('#hpQ'); q.oninput = () => { H.q = q.value; filter(); }; $$('[data-go]').forEach(b => { b.onclick = () => A().go(b.dataset.go, b.dataset.part); }); }
+  WG.help = { html, mount, open(from) { H.from = from; H.q = ''; H.open = TAB[from] || null; A().go('help'); }, sections: () => S };
+})();

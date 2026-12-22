@@ -1,0 +1,108 @@
+/* One event: its details, and the Add / Edit form. */
+(function () {
+  const WG = window.WG, M = WG.m, T = WG.t, U = WG.u, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = () => WG.app;
+  const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], gone = () => { A().closeSheet(); A().toast('That event was deleted on another phone'); A().render(); };
+
+  function detail(key) {
+    const x = M.find(key); if (!x) return gone();
+    const t = M.times(x), p = x.p && M.get(x.p), par = A().parent(), kv = [];
+    kv.push(['When', x.all ? T.short(x.d) + (x.end > x.d ? ' to ' + T.short(x.end) : '') + ', all day' : (T.name(x.d) === T.rel(x.d) || T.rel(x.d) === T.short(x.d) ? T.name(x.d) + ', ' + T.md(x.d) : T.rel(x.d) + ', ' + T.short(x.d)) + '\n' + (x.tbd ? 'Time TBD' : T.clock(x.s) + (x.e ? ' to ' + T.clock(x.e) : ''))]);
+    if (x.s && t.early) kv.push(['Be there', T.clock(T.wall(t.arrive).t) + ' (' + T.mins(t.early) + ' early)']);
+    if (t.leave != null) kv.push(['Leave', '<span class="big">' + WG.days.leaveText(x, t.leave) + '</span>', 1]);
+    kv.push(['Place', p ? p.n + (p.a ? '\n' + p.a : '') + (p.m != null ? '\n' + T.mins(p.m) + ' drive' : '') : 'Not set']);
+    if (x.rep) { const e = M.get(x.ev); kv.push(['Repeats', U.list(Object.values(e.rep.days).sort().map(d => DN[d])) + (e.rep.until ? ' until ' + T.short(e.rep.until) : ' every week')]); }
+    if (x.note) kv.push(['Note', x.note]);
+    A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' +
+      (par && t.why === 'drive' && p ? '<button class="btn" id="evDrive">Add drive time</button><p></p>' : '') +
+      (p && p.a ? '<a class="btn" id="evMap" target="_blank" rel="noopener noreferrer" href="https://maps.apple.com/?daddr=' + encodeURIComponent(p.a) + '">Directions</a>' : '') +
+      (par ? '<div class="row"><button class="btn" id="evOff">' + (x.x ? 'Back on' : 'Call it off') + '</button><button class="btn bad" id="evDel">Delete</button></div><div class="row"><button class="btn pri" id="evEdit">Edit</button></div>' : ''));
+    if (!par) return;
+    if ($('#evDrive')) $('#evDrive').onclick = () => WG.people.place(p.id);
+    $('#evOff').onclick = () => { if (!M.find(key)) return gone(); M.callOff(x, !x.x); A().closeSheet(); A().render(); A().toast(x.x ? 'Back on' : 'Called off. It stays on the list, crossed out.'); };
+    $('#evEdit').onclick = () => { const y = M.find(key); if (!y) return gone(); form(y); };
+    $('#evDel').onclick = () => (x.rep ? scope('Delete which ones?', x, s => del(x, s), true) : A().ask('Delete this event?', 'It goes from every phone, with its note.', 'Delete', () => del(x, 'all')));
+  }
+  function del(x, s) { M.remove(x, s); A().closeSheet(); A().render(); A().toast('Deleted'); }
+  function scope(title, x, cb, bad) {
+    A().sheet('<h3>' + title + '</h3><p class="dim">' + U.esc(M.title(x)) + ' repeats.</p>' + [['one', 'Only ' + T.short(x.d)], ['later', 'This one and all later'], ['all', 'All of them']].map(o => '<button class="btn' + (bad ? ' bad' : '') + '" data-sc="' + o[0] + '" style="margin-top:10px">' + o[1] + '</button>').join('') + '<button class="btn" id="scNo" style="margin-top:10px">Cancel</button>');
+    $$('[data-sc]').forEach(b => { b.onclick = () => cb(b.dataset.sc); }); $('#scNo').onclick = A().closeSheet;
+  }
+
+  /* ---------- add and edit ---------- */
+  let F = null, X = null, was = '', more = false;
+  function add() {
+    if (!M.people().length) return; X = null; more = false;
+    F = { who: [], sp: '', kd: 'practice', t: '', d: T.today(), s: '', pm: true, mode: 'time', end: '', e: '', p: null, early: null, rep: false, days: [], until: '', note: '' };
+    open('Add an event');
+  }
+  function form(x) {
+    X = x; const e = M.get(x.ev); more = false;
+    F = { who: x.who.slice(), sp: x.sp, kd: x.kd, t: x.t, d: x.d, s: x.s || '', pm: x.s ? +x.s.slice(0, 2) >= 12 : true, mode: x.all ? 'all' : x.tbd ? 'tbd' : 'time', end: x.end > x.d ? x.end : '', e: x.e || '', p: x.p, early: x.early == null ? null : x.early, rep: !!e.rep, days: e.rep ? Object.values(e.rep.days).sort() : [], until: e.rep && e.rep.until || '', note: x.note };
+    more = !!(F.rep || F.e || F.note || F.early != null); open('Edit event');
+  }
+  function open(title) {
+    A().sheet('<h3>' + title + '</h3><div id="fm"></div><div class="foot"><p class="sum" id="fmSum" role="status"></p><div class="row"><button class="btn" id="fmNo">Cancel</button><button class="btn pri" id="fmOk">' + (X ? 'Save' : 'Add event') + '</button></div></div>', { form: true, dirty: () => { pull(); return !!X && JSON.stringify(F) !== was; }, save });
+    was = JSON.stringify(F); paint(); $('#fmNo').onclick = A().closeSheet; $('#fmOk').onclick = save;
+  }
+  const press = on => ' aria-pressed="' + !!on + '"';
+  const chips = (k, arr, cur, cls) => '<div class="chips' + (cls ? ' ' + cls : '') + '">' + arr.map(o => '<button data-f="' + k + '" data-v="' + U.esc(o[0]) + '"' + press(o[0] === cur) + (o[2] ? ' aria-label="' + U.esc(o[2]) + '"' : '') + '>' + U.esc(o[1]) + '</button>').join('') + '</div>';
+  function paint() {
+    const ppl = M.people(), h = F.s ? +F.s.slice(0, 2) : null, mi = F.s ? F.s.slice(3) : '', td = T.today(), places = M.places(), D = M.early(F.sp || 'other');
+    const days = Array.from({ length: 7 }, (_, i) => { const d = T.add(td, i); return [d, i === 0 ? 'Today' : i === 1 ? 'Tmrw' : T.name(d).slice(0, 3) + ' ' + +d.slice(8), T.rel(d) + ' ' + T.md(d)]; });
+    $('#fm').innerHTML = '<div class="lb">Who</div><div class="who">' + ppl.map(m => '<button data-who="' + m.id + '"' + press(F.who.indexOf(m.id) >= 0) + '>' + WG.days.badge(m, F.sp) + '<span>' + U.esc(m.n) + '</span></button>').join('') + '</div>' +
+      '<div class="lb">What</div>' + chips('sp', M.SPORTS.map(s => [s[0], s[1]]), F.sp, 'g2') + '<div style="height:10px"></div>' + chips('kd', M.KINDS, F.kd, 'g2') +
+      (F.kd === 'other' || F.sp === 'other' || F.t ? '<label>Name it<input class="field" id="fT" maxlength="60" placeholder="Team pictures" value="' + U.esc(F.t) + '"></label>' : '') +
+      '<div class="lb">Day</div>' + chips('d', days.concat([['pick', 'Other', 'Another day']]), F.pick || !days.some(x => x[0] === F.d) ? 'pick' : F.d, 'g4') + '<div class="row"' + (F.mode === 'all' || F.pick || !days.some(x => x[0] === F.d) ? '' : ' hidden') + '><label>' + (F.mode === 'all' ? 'First day' : 'Date') + '<input type="date" class="field" id="fD" value="' + U.esc(F.d) + '"></label>' + (F.mode === 'all' ? '<label>Last day<input type="date" class="field" id="fEnd" min="' + F.d + '" value="' + (F.end || F.d) + '"></label>' : '') + '</div>' +
+      '<div class="lb">Starts</div><div class="seg">' + [['time', 'Time'], ['tbd', 'TBD'], ['all', 'All day']].map(o => '<button data-f="mode" data-v="' + o[0] + '"' + press(F.mode === o[0]) + '>' + o[1] + '</button>').join('') + '</div>' +
+      (F.mode === 'time' ? '<div class="chips g6">' + Array.from({ length: 12 }, (_, i) => '<button data-h="' + (i + 1) + '"' + press(h != null && (h % 12 || 12) === i + 1) + ' aria-label="' + (i + 1) + ' o\'clock">' + (i + 1) + '</button>').join('') + '</div><div class="chips g6" style="margin-top:10px">' + ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map(m => '<button data-m="' + m + '"' + press(mi === m) + ' aria-label="' + m + ' minutes">:' + m + '</button>').join('') + '</div><div class="seg" style="margin-top:10px"><button data-pm="0"' + press(!F.pm) + '>am</button><button data-pm="1"' + press(F.pm) + '>pm</button></div>' : F.mode === 'tbd' ? '<p class="dim sm">It shows at the top of the day until you set a time.</p>' : '') +
+      '<div class="lb">Where</div><div class="chips">' + places.map(p => '<button data-f="p" data-v="' + p.id + '"' + press(F.p === p.id) + '>' + U.esc(p.n) + '</button>').join('') + '<button data-f="p" data-v="new"' + press(F.p === 'new') + '>+ New place</button></div>' +
+      (F.p === 'new' ? '<div class="row" style="align-items:flex-end"><label>Place name<input class="field" id="fPn" maxlength="60" placeholder="North rink" value="' + U.esc(F.pn || '') + '"></label><label>Drive minutes<input class="field" id="fPm" inputmode="numeric" maxlength="3" placeholder="20" value="' + U.esc(F.pm_ || '') + '"></label></div>' : '') +
+      (more ? '<div class="lb">Repeats every week</div><div class="seg"><button data-f="rep" data-v="0"' + press(!F.rep) + (X && X.rep ? ' disabled' : '') + '>No</button><button data-f="rep" data-v="1"' + press(F.rep) + '>Yes</button></div>' +
+        (F.rep ? '<div class="chips g7">' + DN.map((n, i) => '<button data-day="' + i + '"' + press(F.days.indexOf(i) >= 0) + ' aria-label="' + T.DAY[(i + 1) % 7] + '">' + n + '</button>').join('') + '</div><label>Until (leave empty for no end)<input type="date" class="field" id="fU" min="' + F.d + '" value="' + U.esc(F.until) + '"></label>' : '') +
+        (F.mode === 'time' ? '<label>Exact start<input type="time" class="field" id="fS" value="' + U.esc(F.s) + '"></label><label>Ends (if you know)<input type="time" class="field" id="fE" value="' + U.esc(F.e) + '"></label><label>Arrive early, in minutes<input class="field" id="fA" inputmode="numeric" maxlength="3" placeholder="' + D + '" value="' + (F.early == null ? '' : +F.early) + '"></label>' : '') +
+        '<label>Note<textarea class="field" id="fN" maxlength="500" placeholder="White jersey, bring snacks">' + U.esc(F.note) + '</textarea></label>' : '<button class="btn" id="fMore" style="margin-top:14px">Repeat, end time, note</button>');
+    bind(); sum();
+  }
+  /* typed boxes into the form */
+  function pull() {
+    const g = (id, k, f) => { const e = $('#' + id); if (e) F[k] = f ? f(e.value) : e.value; };
+    g('fT', 't', v => v.trim()); g('fD', 'd', v => (T.ok(v) ? v : F.d)); g('fEnd', 'end', v => (T.ok(v) && v > F.d ? v : '')); g('fS', 's', v => (T.okT(v) ? v : '')); g('fE', 'e', v => (T.okT(v) ? v : '')); g('fU', 'until', v => (T.ok(v) ? v : '')); g('fN', 'note', v => v.trim()); g('fPn', 'pn', v => v.trim()); g('fPm', 'pm_', v => v.trim()); g('fA', 'early', v => (/^\d{1,3}$/.test(v.trim()) ? +v : null));
+  }
+  function bind() {
+    const tap = (sel, f) => $$('#fm ' + sel).forEach(b => { b.onclick = () => { pull(); f(b); const id = [...b.attributes].filter(a => /^data-/.test(a.name)).map(a => '[' + a.name + '="' + a.value + '"]').join(''); paint(); const n = $('#fm ' + id); if (n) n.focus({ preventScroll: true }); }; });
+    tap('[data-who]', b => { const i = F.who.indexOf(b.dataset.who); if (i >= 0) F.who.splice(i, 1); else F.who.push(b.dataset.who); const m = M.get(b.dataset.who); if (!F.sp && i < 0 && m && (m.sports || []).length === 1) F.sp = m.sports[0]; });
+    tap('[data-f]', b => { const k = b.dataset.f, v = b.dataset.v; if (k === 'rep') { F.rep = v === '1'; if (F.rep && !F.days.length) F.days = [T.dow(F.d)]; } else if (k === 'p') F.p = F.p === v ? null : v; else if (k === 'd' && v === 'pick') F.pick = true; else if (k === 'd') { F.pick = false; if (F.rep && F.days.length === 1) F.days = [T.dow(v)]; F.d = v; } else F[k] = v; });
+    tap('[data-h]', b => { const n = +b.dataset.h % 12 + (F.pm ? 12 : 0); F.s = (n < 10 ? '0' : '') + n + ':' + (F.s ? F.s.slice(3) : '00'); });
+    tap('[data-m]', b => { F.s = (F.s ? F.s.slice(0, 2) : F.pm ? '18' : '08') + ':' + b.dataset.m; });
+    tap('[data-pm]', b => { F.pm = b.dataset.pm === '1'; if (F.s) { const n = +F.s.slice(0, 2) % 12 + (F.pm ? 12 : 0); F.s = (n < 10 ? '0' : '') + n + F.s.slice(2); } });
+    tap('[data-day]', b => { const d = +b.dataset.day, i = F.days.indexOf(d); if (i >= 0) { if (F.days.length > 1) F.days.splice(i, 1); } else F.days = F.days.concat(d).sort(); });
+    if ($('#fMore')) $('#fMore').onclick = () => { pull(); more = true; paint(); };
+    if ($('#fS')) $('#fS').onchange = () => { pull(); if (F.s) F.pm = +F.s.slice(0, 2) >= 12; paint(); };
+    if ($('#fD')) $('#fD').onchange = () => { pull(); if (F.rep && F.days.length === 1) F.days = [T.dow(F.d)]; paint(); };
+    $$('#fm input,#fm textarea').forEach(e => { e.oninput = () => { pull(); sum(); }; });
+  }
+  const when = () => (F.mode === 'all' ? Object.assign({ d: F.d, all: true }, F.end > F.d ? { end: F.end } : {}) : F.mode === 'tbd' ? { d: F.d, tbd: true } : Object.assign({ d: F.d, s: F.s }, F.e ? { e: F.e } : {}));
+  function sum(msg) {
+    const e = $('#fmSum'); if (!e) return; if (msg) { e.textContent = msg; e.style.color = 'var(--bad)'; return; } e.style.color = '';
+    const mm = F.p === 'new' && /^\d{1,3}$/.test(F.pm_ || '') ? +F.pm_ : F.p && F.p !== 'new' && M.get(F.p) ? M.get(F.p).m : null;
+    if (F.mode !== 'time' || !F.s) { e.textContent = F.mode === 'time' ? 'Pick who and when' : T.rel(F.d) + (F.mode === 'tbd' ? ', time TBD' : ', all day'); return; }
+    const st = T.at(F.d, F.s), ar = st - (F.early != null ? F.early : M.early(F.sp || 'other')) * 60000; e.textContent = mm != null ? T.rel(F.d) + ', leave ' + WG.days.leaveText({ d: F.d }, ar - mm * 60000) : T.rel(F.d) + ', starts ' + T.clock(F.s);
+  }
+  function save() {
+    pull();
+    if (!F.who.length) return sum('Pick who it is for'); if (F.mode === 'time' && !F.s) return sum('Pick a start time, TBD or All day');
+    if (F.p === 'new' && !F.pn) return sum('Name the new place'); if (F.p === 'new' && F.pm_ && !/^\d{1,3}$/.test(F.pm_)) return sum('Drive minutes should be a number');
+    if (F.rep && F.until && F.until < F.d) return sum('The last date is before the first');
+    if (F.p === 'new') { const have = M.places().find(p => p.n.toLowerCase() === F.pn.toLowerCase()); if (have) F.p = have.id; else { const id = 'p_' + U.rid(); M.put(id, Object.assign({ n: F.pn }, F.pm_ ? { m: +F.pm_ } : {})); F.p = id; } }
+    const f = { who: F.who, sp: F.sp || 'other', kd: F.kd, t: F.kd === 'other' || F.sp === 'other' || !F.sp || (X && X.t) ? F.t : '', p: F.p, when: when(), early: F.early, rep: F.rep ? { days: F.days, until: F.until || undefined } : null, note: F.note };
+    if (!X) { M.create(f); return done('Added'); }
+    const x = X; if (!M.get(x.ev)) return gone();
+    if (!x.rep) { M.edit(x, f, 'all'); return done('Saved'); }
+    const e = M.get(x.ev), repCh = !U.same(Object.values(e.rep.days).sort(), F.days.slice().sort()) || (e.rep.until || '') !== F.until;
+    if (repCh) { A().sheet('<h3>Change which ones?</h3><button class="btn" data-sc="later" style="margin-top:10px">This one and all later</button><button class="btn" data-sc="all" style="margin-top:10px">All of them</button><button class="btn" id="scNo" style="margin-top:10px">Cancel</button>'); $$('[data-sc]').forEach(b => { b.onclick = () => { M.edit(x, f, b.dataset.sc); done('Saved'); }; }); $('#scNo').onclick = A().closeSheet; return; }
+    if (U.same(f.who, x.who) && f.sp === x.sp && f.kd === x.kd && f.t === x.t && f.p === x.p && U.same(f.when, M.pack(x)) && f.early === (x.early == null ? null : x.early)) { M.edit(x, f, 'one'); return done('Saved'); }   // only the note changed
+    scope('Change which ones?', x, s => { M.edit(x, f, s); done('Saved'); });
+  }
+  function done(m) { A().closeSheet(); A().render(); A().toast(m); }
+  WG.events = { detail, add, form, state: () => F };
+})();

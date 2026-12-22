@@ -1,0 +1,167 @@
+/* The family's records on this phone, and the dates they make.
+   Every field of a record is saved on its own: base = what the server last said, pend = this phone's edits still waiting.
+   A date of a repeating event has a key: root_<Monday of its week>_<letter of its weekday slot>. Moving Tuesdays to Wednesdays
+   keeps the letter, so notes (and later drivers and packing) stay with their dates. */
+(function (root) {
+  const WG = root.WG = root.WG || {}, U = WG.u, T = WG.t;
+  const SPORTS = [['hockey', 'Hockey', '🏒', 45], ['rowing', 'Rowing', '🚣', 20], ['volleyball', 'Volleyball', '🏐', 30], ['other', 'Something else', '📌', 10]];
+  const KINDS = [['practice', 'Practice'], ['game', 'Game'], ['tournament', 'Tournament'], ['other', 'Other']];
+  const COLORS = ['#ff9f43', '#5aa9ff', '#5fd07a', '#ff8ac4', '#b794ff', '#ffd166', '#3cc9c0', '#ff7d6e'];
+  let base = {}, pend = {}, skew = 0, memo = {};
+  const bump = () => { memo = {}; };
+  const cur = (id, f) => { const b = base[id] && base[id][f], p = pend[id + '|' + f]; return p && (!b || p[1] >= b[1]) ? p : b; };
+  function get(id) {
+    if (memo[id] !== undefined) return memo[id];
+    const o = { id }; let any = false; const fs = new Set(Object.keys(base[id] || {})); Object.keys(pend).forEach(k => { const i = k.indexOf('|'); if (k.slice(0, i) === id) fs.add(k.slice(i + 1)); });
+    fs.forEach(f => { const c = cur(id, f); if (c) { o[f] = c[0]; any = true; } });
+    return (memo[id] = any && !o._del ? o : null);
+  }
+  function ids(kind) { const k = '#' + kind; if (memo[k]) return memo[k]; const s = new Set(); Object.keys(base).forEach(i => i[0] === kind && s.add(i)); Object.keys(pend).forEach(i => i[0] === kind && s.add(i.slice(0, i.indexOf('|')))); return (memo[k] = [...s]); }
+  const all = kind => ids(kind).map(get).filter(Boolean);
+  function put(id, o) {
+    Object.keys(o).forEach(f => { const c = cur(id, f); if (c && U.same(c[0], o[f])) return; pend[id + '|' + f] = [o[f], Math.max(Date.now() + skew, c ? c[1] + 1 : 0)]; });
+    bump(); if (WG.changed) WG.changed();
+  }
+
+  /* ---------- dates of an event ---------- */
+  const root_ = e => e.root || e.id.slice(2);
+  const compact = d => d.replace(/-/g, ''), wide = s => s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+  const keyOf = (e, week, l) => e.rep && !(e.rep.one === week && l === 'a') ? root_(e) + '_' + compact(week) + '_' + l : root_(e);
+  function inst(e, key, od) {
+    const o = get('o_' + key) || {}; if (o.gone) return null;
+    const w = o.when || (od ? Object.assign({}, e.when, { d: od, end: e.when.end ? T.add(od, T.diff(e.when.d, e.when.end)) : undefined }) : e.when), n = get('n_' + key);
+    const pick = f => (o[f] != null ? o[f] : e[f]);
+    return { key, ev: e.id, od: od || e.when.d, rep: !!e.rep, one: Object.keys(o).some(k => k !== 'id' && o[k] != null), d: w.d, s: w.tbd || w.all ? null : w.s, e: w.tbd || w.all ? null : w.e, tbd: !!w.tbd, all: !!w.all, end: w.all && w.end && w.end > w.d ? w.end : w.d,
+      who: (e.who || []).filter(m => get(m)), sp: pick('sp') || 'other', kd: pick('kd') || 'other', t: pick('t') || '', p: pick('p') || null, early: pick('early'), x: !!pick('x'), note: n && n.t || '' };
+  }
+  /* the days of one repeating event between two dates (by its plan, before one-date changes) */
+  function slots(e, from, to) {
+    const out = [], R = e.rep, until = R.until && R.until < to ? R.until : to, a = e.when.d > from ? e.when.d : from;
+    for (let wk = T.monday(a), i = 0; wk <= until && i < 400; wk = T.add(wk, 7), i++) Object.keys(R.days || {}).forEach(l => { const d = T.add(wk, R.days[l]); if (d >= a && d <= until) out.push([keyOf(e, wk, l), d]); });
+    return out;
+  }
+  const good = e => e && e.when && T.ok(e.when.d) && Array.isArray(e.who);
+  function between(from, to) {
+    const mk = '@' + from + to; if (memo[mk]) return memo[mk];
+    const out = [], seen = {}, moved = {};
+    ids('o').forEach(id => { const o = get(id); if (o && o.when) { const p = id.slice(2).split('_'); (moved[p[0]] = moved[p[0]] || []).push(p); } });
+    const add = x => { if (x && !seen[x.key] && x.d <= to && x.end >= from) { seen[x.key] = 1; out.push(x); } };
+    all('e').filter(good).forEach(e => {
+      if (!e.rep) return add(inst(e, root_(e), null));
+      const len = e.when.all && e.when.end ? T.diff(e.when.d, e.when.end) : 0;
+      slots(e, T.add(from, -len), to).forEach(x => add(inst(e, x[0], x[1])));
+      /* a date moved into these days from outside them */
+      (moved[root_(e)] || []).forEach(p => { const wk = p[1] ? wide(p[1]) : e.rep.one, l = p[2] || 'a'; if (!wk || !(l in e.rep.days)) return; const od = T.add(wk, e.rep.days[l]); if (od >= e.when.d && (!e.rep.until || od <= e.rep.until)) add(inst(e, p.join('_'), od)); });
+    });
+    const rank = x => (x.all ? '0' : x.tbd ? '1' : '2' + x.s);
+    return (memo[mk] = out.sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : a.key < b.key ? -1 : 1)));
+  }
+  const on = d => between(d, d);
+  function find(key) {
+    const p = key.split('_');
+    for (const e of all('e').filter(good)) { if (root_(e) !== p[0]) continue; if (!e.rep) return inst(e, key, null);
+      const wk = p[1] ? wide(p[1]) : e.rep.one, l = p[2] || 'a'; if (!wk || !(l in e.rep.days)) continue; const od = T.add(wk, e.rep.days[l]); if (od >= e.when.d && (!e.rep.until || od <= e.rep.until)) return inst(e, key, od); }
+    return null;
+  }
+
+  /* ---------- leave-by: start, minus arrive-early, minus the drive ---------- */
+  const early = sp => { const s = get('s_main'), v = s && s.early && s.early[sp]; return v != null ? v : (SPORTS.find(x => x[0] === sp) || SPORTS[3])[3]; };
+  function times(x) {
+    if (!x.s) return { why: x.tbd ? 'tbd' : 'all' };
+    const start = T.at(x.d, x.s), ea = x.early != null ? x.early : early(x.sp), arrive = start - ea * 60000, p = x.p && get(x.p);
+    let end = x.e ? T.at(x.d, x.e) : null; if (end != null && end <= start) end = T.at(T.add(x.d, 1), x.e);   // ends after midnight
+    const o = { start, arrive, early: ea, end, drive: p && p.m != null ? p.m : null }; if (!p) o.why = 'place'; else if (p.m == null) o.why = 'drive'; else o.leave = arrive - p.m * 60000;
+    return o;
+  }
+  const over = x => { const n = T.now(); if (!x.s) return x.end < T.today(); const t = times(x); return (t.end || t.start + 2 * 3600000) < n; };
+  const title = x => x.t || (x.sp === 'other' ? (x.kd === 'other' ? 'Event' : KINDS.find(k => k[0] === x.kd)[1]) : (SPORTS.find(s => s[0] === x.sp) || SPORTS[3])[1] + (x.kd === 'other' ? '' : ' ' + (KINDS.find(k => k[0] === x.kd) || KINDS[3])[1].toLowerCase()));
+
+  /* ---------- changing events ---------- */
+  const EV = ['who', 'sp', 'kd', 't', 'p', 'when', 'early', 'rep'];
+  /* keep each weekday's letter; a day swapped for another keeps its letter too */
+  function letters(old, days) {
+    const o = Object.assign({}, old || {}), out = {}, left = days.slice(); const free = [];
+    Object.keys(o).sort().forEach(l => { const i = left.indexOf(o[l]); if (i >= 0) { out[l] = o[l]; left.splice(i, 1); } else free.push(l); });
+    left.forEach(d => { let l = free.shift(); if (!l) { l = 'a'; while (l in out || l in o) l = String.fromCharCode(l.charCodeAt(0) + 1); } out[l] = d; });
+    return out;
+  }
+  /* f: {who, sp, kd, t, p, when, early, rep:{days:[0..6], until}|null, note} */
+  function create(f) {
+    const id = 'e_' + U.rid(), o = {}; EV.forEach(k => { if (f[k] !== undefined && f[k] !== null && k !== 'rep') o[k] = f[k]; });
+    if (f.rep) { o.rep = { days: letters(null, f.rep.days) }; if (f.rep.until) o.rep.until = f.rep.until; let d = f.when.d; while (f.rep.days.indexOf(T.dow(d)) < 0) d = T.add(d, 1); o.when = Object.assign({}, f.when, { d }); }
+    put(id, o); const key = f.rep ? slots(get(id), o.when.d, T.add(o.when.d, 7))[0][0] : id.slice(2); if (f.note) put('n_' + key, { t: f.note }); return key;
+  }
+  const newRep = (e, days, until) => { const r = { days: letters(e.rep && e.rep.days, days) }; if (until) r.until = until; if (e.rep && e.rep.one) r.one = e.rep.one; return r; };
+  /* when weekdays move inside a week, the first and last weeks must not lose their date */
+  function edges(e, rep, start) {
+    const wk = T.monday(start); let first = null, s = start;
+    Object.keys(e.rep.days).forEach(l => { if (l in rep.days && T.add(wk, e.rep.days[l]) >= start) { const d = T.add(wk, rep.days[l]); if (!first || d < first) first = d; } });
+    if (first && first < s) s = first;
+    if (rep.until && rep.until === e.rep.until) { const w2 = T.monday(rep.until); Object.keys(e.rep.days).forEach(l => { if (l in rep.days && T.add(w2, e.rep.days[l]) <= e.rep.until) { const d = T.add(w2, rep.days[l]); if (d > rep.until) rep.until = d; } }); }
+    return s;
+  }
+  function edit(x, f, scope) {
+    const e = get(x.ev), ch = {}; if (!e) return x.key;
+    EV.forEach(k => { if (k === 'rep' || k === 'when' || f[k] === undefined) return; const was = k === 'who' ? e.who : k === 'early' ? (x.early === undefined ? null : x.early) : x[k]; if (!U.same(was, f[k])) ch[k] = f[k]; });
+    const wasW = pack(x), moved = !U.same(wasW, f.when);
+    if (f.note !== undefined && f.note !== x.note) put('n_' + x.key, { t: f.note });
+    if (!e.rep) {
+      if (moved) ch.when = f.when;
+      if (f.rep) { let d = f.when.d; while (f.rep.days.indexOf(T.dow(d)) < 0) d = T.add(d, 1); if (d !== f.when.d) ch.when = Object.assign({}, f.when, { d }); const wk = T.monday(d), i = f.rep.days.indexOf(T.dow(d)); const days = i > 0 ? [f.rep.days[i]].concat(f.rep.days.filter((_, j) => j !== i)) : f.rep.days; ch.rep = { days: letters(null, days), one: wk }; if (f.rep.until) ch.rep.until = f.rep.until; }
+      if (Object.keys(ch).length) put(e.id, ch); return x.key;
+    }
+    if (scope === 'one') {
+      if (ch.who) {   // different people for one date: it becomes its own event
+        put('o_' + x.key, { gone: true }); return create(Object.assign({}, x, { when: wasW }, f, { rep: null, note: f.note !== undefined ? f.note : x.note }));
+      }
+      if (moved) ch.when = f.when; if (Object.keys(ch).length) put('o_' + x.key, ch); return x.key;
+    }
+    /* this and later, or all */
+    const days = f.rep ? f.rep.days.slice() : Object.values(e.rep.days), until = f.rep ? f.rep.until : e.rep.until;
+    const from = T.dow(x.od), to = T.dow(f.when.d); if (moved && f.when.d !== x.d && days.indexOf(to) < 0 && days.indexOf(from) >= 0) days[days.indexOf(from)] = to;
+    const rep = newRep(e, days, until), start = edges(e, rep, scope === 'all' ? e.when.d : x.od), when = Object.assign({}, f.when, { d: start });
+    if (when.end) when.end = T.add(start, T.diff(f.when.d, f.when.end));
+    /* times and place set for this date alone give way to the new plan */
+    const mine = get('o_' + x.key); if (mine) { const z = {}; Object.keys(mine).forEach(k => { if (k !== 'id' && k !== 'x' && k !== 'gone') z[k] = null; }); if (Object.keys(z).length) put('o_' + x.key, z); }
+    const first = slots(e, e.when.d, T.add(e.when.d, 14))[0];
+    if (scope === 'all' || (first && first[1] >= x.od)) {
+      const o = Object.assign({}, ch); if (!U.same(rep, e.rep)) o.rep = rep; if (!U.same(when, e.when)) o.when = when; put(e.id, o); return x.key;
+    }
+    const id = 'e_' + U.rid(), n = {}; EV.concat(['x']).forEach(k => { if (e[k] !== undefined) n[k] = e[k]; }); Object.assign(n, ch, { rep, when });
+    if (!ch.who) n.root = root_(e);
+    put(e.id, { rep: Object.assign({}, e.rep, { until: T.add(x.od, -1) }) }); put(id, n);
+    if (ch.who) { /* different people from here on: a new event, with the notes and one-date changes brought along */
+      const ne = get(id), at = compact(T.monday(x.od)); ids('o').concat(ids('n')).forEach(i => { const p = i.split('_'); if (p[1] !== root_(e) || (p[2] || compact(e.rep.one || '')) < at) return; const c = Object.assign({}, get(i)); delete c.id; if (Object.keys(c).length) put(i[0] + '_' + root_(ne) + '_' + (p[2] ? p[2] + '_' + p[3] : compact(e.rep.one) + '_a'), c); });
+      delete n.rep.one; put(id, { rep: Object.assign({}, n.rep) }); return root_(ne) + '_' + compact(T.monday(x.od)) + '_' + (x.key.split('_')[2] || 'a');
+    }
+    return x.key;
+  }
+  const pack = x => { const w = { d: x.d }; if (x.tbd) w.tbd = true; else if (x.all) { w.all = true; if (x.end > x.d) w.end = x.end; } else { w.s = x.s; if (x.e) w.e = x.e; } return w; };
+  function remove(x, scope) {
+    const e = get(x.ev); if (!e) return;
+    if (!e.rep) return put(e.id, { _del: true });
+    if (scope === 'one') return put('o_' + x.key, { gone: true });
+    const first = slots(e, e.when.d, T.add(e.when.d, 14))[0], fam = all('e').filter(o => root_(o) === root_(e));
+    if (scope === 'all') return fam.forEach(o => put(o.id, { _del: true }));
+    if (first && first[1] >= x.od) put(e.id, { _del: true }); else put(e.id, { rep: Object.assign({}, e.rep, { until: T.add(x.od, -1) }) });
+    fam.forEach(o => { if (o.id !== e.id && o.when.d > x.od) put(o.id, { _del: true }); });
+  }
+  const callOff = (x, on) => put(x.rep ? 'o_' + x.key : x.ev, { x: !!on });
+
+  const M = WG.m = {
+    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, create, edit, remove, callOff, pack, slots,
+    sport: k => SPORTS.find(s => s[0] === k) || SPORTS[3],
+    people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
+    color: m => COLORS[((m && +m.c) || 0) % COLORS.length],
+    places: () => { const c = {}; all('e').forEach(e => { if (e.p) c[e.p] = (c[e.p] || 0) + 1; }); return all('p').sort((a, b) => (c[b.id] || 0) - (c[a.id] || 0) || String(a.n).localeCompare(b.n)); },
+    /* ---- for the sync ---- */
+    waiting: () => Object.keys(pend).length,
+    outbox: n => Object.keys(pend).slice(0, n).map(k => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1), pend[k][0], pend[k][1]]; }),
+    sent(list) { list.forEach(c => { const k = c[0] + '|' + c[1]; if (pend[k] && pend[k][1] === c[3]) delete pend[k]; }); bump(); },
+    take(rows, full) { if (full) base = {}; rows.forEach(r => { (base[r[0]] = base[r[0]] || {})[r[1]] = [r[2], r[3], r[4]]; }); bump(); },
+    clock(server) { skew = Math.abs(server - Date.now()) > 3000 ? server - Date.now() : 0; },
+    save: () => ({ base, pend, skew }), load(o) { base = (o && o.base) || {}; pend = (o && o.pend) || {}; skew = (o && o.skew) || 0; bump(); },
+    /* every record in one list, for a backup file */
+    dump() { const o = {}; 'mpeons'.split('').forEach(k => all(k).forEach(r => { const c = Object.assign({}, r); delete c.id; o[r.id] = c; })); return o; }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

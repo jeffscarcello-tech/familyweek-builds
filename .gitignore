@@ -1,0 +1,5 @@
+dist/
+node_modules/
+source/tests/.tmp-*
+source/tests/shots/
+source/tests/logs/
