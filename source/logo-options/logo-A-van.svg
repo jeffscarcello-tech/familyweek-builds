@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#FFF3DC"/>
+<path d="M60 344V212c0-36 26-60 62-60h214c22 0 38 8 50 26l44 66c16 6 26 20 26 40v60c0 14-10 24-24 24H84c-14 0-24-10-24-24Z" fill="#D9480F"/>
+<path d="M90 252v-36c0-20 12-32 32-32h62v68ZM200 184h76v68h-76ZM292 184h42c12 0 20 4 26 14l34 54H292Z" fill="#FFF9EE"/>
+<clipPath id="w"><path d="M90 252v-36c0-20 12-32 32-32h62v68ZM200 184h76v68h-76ZM292 184h42c12 0 20 4 26 14l34 54H292Z"/></clipPath>
+<g clip-path="url(#w)"><circle cx="119" cy="238" r="21" fill="#1971C2"/><circle cx="161" cy="238" r="21" fill="#2F9E44"/><circle cx="219" cy="238" r="21" fill="#F2B705"/><circle cx="259" cy="238" r="21" fill="#C2255C"/><circle cx="328" cy="236" r="24" fill="#3B2A1E"/></g>
+<rect x="60" y="292" width="396" height="14" fill="#FFB347"/><circle cx="148" cy="368" r="42" fill="#3B2A1E"/><circle cx="148" cy="368" r="17" fill="#FFF3DC"/><circle cx="364" cy="368" r="42" fill="#3B2A1E"/><circle cx="364" cy="368" r="17" fill="#FFF3DC"/></svg>
