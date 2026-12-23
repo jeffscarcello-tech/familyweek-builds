@@ -53,7 +53,7 @@
   /* [{id, mem, a, b, drive}]: a and b are the two busy times, the earlier first */
   function find(from, to, try_) {
     const by = {}, out = [], seen = {}; busy(M.between(T.add(from, -1), T.add(to, 1)), try_).forEach(c => (by[c.mem] = by[c.mem] || []).push(c));
-    Object.keys(by).forEach(mem => { const l = by[mem].sort((a, b) => a.from - b.from); l.forEach((a, i) => { for (let j = i + 1; j < l.length && l[j].from < a.to + 864e5; j++) { const b = l[j]; if (a.x.key === b.x.key || !hits(a, b)) continue; if ((a.x.d > to || a.x.end < from) && (b.x.d > to || b.x.end < from)) continue; const id = mem + ':' + [a.x.key, b.x.key].sort().join('+'); if (!seen[id]) { seen[id] = 1; out.push({ id, mem, a, b, drive: a.drive || b.drive }); } } }); });
+    Object.keys(by).forEach(mem => { const l = by[mem].sort((a, b) => a.from - b.from); l.forEach((a, i) => { for (let j = i + 1; j < l.length && l[j].from < a.to + 864e5; j++) { const b = l[j]; if (a.x.key === b.x.key || !hits(a, b) || M.asked(a.x.key, b.x.key)) continue; if ((a.x.d > to || a.x.end < from) && (b.x.d > to || b.x.end < from)) continue; const id = mem + ':' + [a.x.key, b.x.key].sort().join('+'); if (!seen[id]) { seen[id] = 1; out.push({ id, mem, a, b, drive: a.drive || b.drive }); } } }); });
     return out.sort((a, b) => a.a.from - b.a.from || (a.id < b.id ? -1 : 1));
   }
   const clashes = (from, to) => M.cache('clash' + from + to, () => find(from, to)).filter(c => !M.over(c.a.x) && !M.over(c.b.x));

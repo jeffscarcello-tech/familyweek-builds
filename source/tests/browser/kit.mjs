@@ -3,13 +3,15 @@
 import { createRequire } from 'node:module'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch (e) { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 export const chromium = pw.chromium;
-export { startSite, installBuild } from '../harness.mjs';
+export { startSite, installBuild, fakeWeb, ics } from '../harness.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const DIST = process.env.WG_OUT || path.join(here, '..', '..', '..', 'dist'), SHOTS = process.env.SHOTS || path.join(here, '..', 'shots'); fs.mkdirSync(SHOTS, { recursive: true });
 export function counter() { const s = { n: 0, fails: 0 }; s.log = (ok, name, x) => { s.n++; if (!ok) { s.fails++; console.log('FAIL ' + name + (x === undefined || x === '' ? '' : '\n     ' + (typeof x === 'string' ? x : JSON.stringify(x)))); } else if (!s.quiet) console.log('ok   ' + name); }; s.end = () => { console.log('\n' + (s.n - s.fails) + ' of ' + s.n + ' passed'); return s.fails ? 1 : 0; }; return s; }
 
 /* a made-up family. The clock is Saturday January 9, 2027, 8:20 am in Winnipeg. */
 export const NOW = Date.UTC(2027, 0, 9, 13, 20), SAT = '2027-01-09';
+/* the server's clock on that Saturday too (calendars only bring in what is still to come). Returns a function that moves it on. */
+export function serverClock() { const t0 = Date.now(), real = Date.now.bind(Date); let by = 0; Date.now = () => NOW + real() - t0 + by; return ms => { by += ms; }; }
 export const post = (site, op, body, key, ip) => fetch(site.url + '/api/' + op, { method: 'POST', headers: Object.assign({ 'x-test-ip': ip || '10.0.0.1' }, key ? { 'X-WG-Key': key } : {}), body: JSON.stringify(body || {}) }).then(r => r.json());
 export const PEOPLE = [['m_pa', 'Pat', 'parent', 0, []], ['m_ro', 'Robin', 'parent', 1, []], ['m_al', 'Alex', 'kid', 2, ['hockey']], ['m_sa', 'Sam', 'kid', 3, ['rowing']], ['m_ki', 'Kit', 'kid', 4, ['volleyball']]];
 export function family(kind) {

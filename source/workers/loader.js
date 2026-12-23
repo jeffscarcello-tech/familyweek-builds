@@ -2,12 +2,13 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l3';
+const LOADER = 'l4';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
 const BAD_CODES = 10;       // wrong codes allowed per network per hour
-// Set in Cloudflare, never here: SETUP_CODE (first parent phone, works once), ADMIN_PASSWORD (backup install page), SUPPORT_EMAIL
+// Set in Cloudflare, never here: SETUP_CODE (first parent phone, works once), ADMIN_PASSWORD (backup install page), SUPPORT_EMAIL,
+// LINK_KEY (locks the saved calendar links; changing it means adding the calendars again)
 
 /* ---------- small helpers ---------- */
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -29,17 +30,20 @@ const parse = (v, d) => { try { return JSON.parse(v); } catch (e) { return d; } 
 /* what each kind of record may hold; anything else is refused */
 const FIELDS = {
   m: ['n', 'c', 'look', 'sports', 'role', 'drv', 'o', '_del'],
-  p: ['n', 'a', 'm', '_del'],
+  p: ['n', 'a', 'm', 'as', '_del'],   // as: the same place under another name
   e: ['who', 'sp', 'kd', 't', 'p', 'when', 'early', 'rep', 'x', 'root', '_del'],
   o: ['sp', 'kd', 't', 'p', 'when', 'early', 'x', 'gone', '_del'],
   n: ['t', '_del'],
   s: ['early', '_del'],
   d: ['a', 'b', 'all', '_del'],
   i: ['sp', 'k', 't', 'o', '_del'],
+  z: ['no', 'keep'],   // answers about calendar changes, and one "seen until" time per parent, see SEEN
   k: ['_del'],   // and one field per tick, see TICK
 };
-const ID_RE = /^([mpeonsdik])_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/;
+const ID_RE = /^([mpeonsdikz])_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/;
 const TICK = /^(m_[A-Za-z0-9]{1,24})\.i_[A-Za-z0-9]{1,24}$/;   // person.thing to pack
+const SEEN = /^m_[A-Za-z0-9]{1,24}$/;
+/* c_ (calendars) and f_ (what a calendar says about an event) are written here only, never by a phone */
 
 let ready = false;
 async function ensure(db) {
@@ -52,6 +56,8 @@ async function ensure(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS phone (id TEXT PRIMARY KEY, mem TEXT NOT NULL, dev TEXT NOT NULL, keyhash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, seen INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)'),
     db.prepare('CREATE TABLE IF NOT EXISTS invite (code TEXT PRIMARY KEY, mem TEXT NOT NULL, exp INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)'),
     db.prepare('CREATE TABLE IF NOT EXISTS strike (k TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS src (id TEXT PRIMARY KEY, enc TEXT NOT NULL, host TEXT NOT NULL, cfg TEXT NOT NULL, ok INTEGER NOT NULL, err TEXT NOT NULL, busy INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS srcev (src TEXT NOT NULL, k TEXT NOT NULL, base TEXT NOT NULL, ev TEXT NOT NULL, miss INTEGER NOT NULL, PRIMARY KEY (src, k))'),
   ]);
   ready = true;
 }
@@ -70,7 +76,7 @@ const putField = (db, id, f, v, u, by) => db.prepare(`INSERT INTO fld (id, f, v,
   WHERE excluded.u > fld.u OR (excluded.u = fld.u AND excluded.by > fld.by)`).bind(id, f, JSON.stringify(v), u, by);
 function cleanChange(c) {
   if (!Array.isArray(c) || c.length < 4) return null;
-  const [id, f, v] = c, m = ID_RE.exec(id || ''); if (!m || v === undefined || (FIELDS[m[1]].indexOf(f) < 0 && !(m[1] === 'k' && TICK.test(f) && typeof v === 'boolean'))) return null;
+  const [id, f, v] = c, m = ID_RE.exec(id || ''); if (!m || v === undefined || (FIELDS[m[1]].indexOf(f) < 0 && !(m[1] === 'k' && TICK.test(f) && typeof v === 'boolean') && !(m[1] === 'z' && SEEN.test(f) && typeof v === 'number'))) return null;
   if (JSON.stringify(v).length > 4000) return null;
   const u = Math.floor(+c[3]); if (!(u > 1.6e12)) return null;
   return { id, f, v, u: Math.min(u, Date.now() + 5000) };   // a phone with a fast clock cannot win for ever
@@ -100,6 +106,7 @@ function kidSees(rows, mem) {
   const date = k => { const p = String(k).split('_'), sp = spans[p[0]]; return !!sp && (p.length === 1 || sp.some(x => x && p[1] >= x[0] && p[1] <= x[1])); };
   for (const id in rec) { if ('ondk'.indexOf(id[0]) >= 0 && date(id.slice(2))) { ok.add(id); if (rec[id].p) places.add(rec[id].p); }
     if (id[0] === 'i' && (rec[id].k == null || date(rec[id].k))) ok.add(id); }
+  [...places].forEach(p => { if (rec[p] && rec[p].as) places.add(rec[p].as); });
   return { date, rows: rows.filter(r => (r.id[0] === 'm' || r.id[0] === 's' || ok.has(r.id) || places.has(r.id)) && (r.id[0] !== 'k' || r.f.startsWith(mem + '.'))) };
 }
 const everything = async db => (await db.prepare('SELECT id, f, v, u, by, s FROM fld ORDER BY s').all()).results || [];
@@ -164,6 +171,308 @@ async function join(request, env) {
   return json(await newPhone(db, inv.mem, dev));
 }
 
+/* ---------- calendars and league schedules ----------
+   A link is a secret: it is kept encrypted here (table src), and no answer, record or log ever has it in it.
+   What a calendar says about an event is kept apart (record f_<event>) from the family's event (e_<event>). The event follows
+   the calendar only while the two agree, so a time or place changed by hand stays. Drivers, packing and notes are never touched. */
+const CAL_MAX = 3000000, CAL_AHEAD = 400, CAL_MANY = 400;     // biggest file read, days ahead, events from one calendar
+const AGENT = 'Mozilla/5.0 (compatible; WhosGotWho family schedule reader)';
+const LEAGUES = {
+  hwm: { name: 'Hockey Winnipeg A, male', host: 'hockeywinnipeg.ca', kind: 'hw', urls: ['https://www.hockeywinnipeg.ca/a-male-team-schedules', 'https://www.hockeywinnipeg.ca/a-male-hockey-2nd-half-schedule'] },
+  hwf: { name: 'Hockey Winnipeg A, female', host: 'hockeywinnipeg.ca', kind: 'hw', urls: ['https://www.hockeywinnipeg.ca/a-female-team-schedules', 'https://www.hockeywinnipeg.ca/a-female-hockey-2nd-half-schedule'] },
+  aa: { name: 'Winnipeg AA', host: 'winnipegaa.com', kind: 'aa', url: 'https://winnipegaa.com/schedule' },
+};
+const SAY = {
+  link: 'That does not look like a calendar link. It should start with https:// or webcal://', secret: 'Calendars are not switched on for this site yet.',
+  gone: 'That link does not work any more.', private: 'That calendar is private. Ask the team for its share or subscribe link.', slow: 'The site took too long to answer.', down: 'The site is not working right now.',
+  big: 'That calendar is too big to read.', not: 'That link opens a page, not a calendar. Look for Subscribe or Export in the team app.', empty: 'There are no upcoming events on it.', changed: 'The league changed its page, so the app cannot read it. Please report it.', team: 'That team is not on the schedule.', blocked: 'The league\'s site would not let the app in. Try again later.',
+};
+class CalError extends Error { constructor(code) { super(code); this.code = code; } }
+const bad = code => { throw new CalError(code); };
+const iso = ms => new Date(ms).toISOString().slice(0, 10), plus = (d, n) => iso(day(d) + n * 864e5), pad = n => String(n).padStart(2, '0');
+const WPG = -300 * 60000;                                      // Manitoba: 5 hours behind UTC all year since November 1, 2026 (js/time.js)
+const local = ms => { const s = new Date(ms + WPG).toISOString(); return { d: s.slice(0, 10), t: s.slice(11, 16) }; };
+const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+const cut = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+
+async function linkKey(env) { if (!env.LINK_KEY) bad('secret'); return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wg-links:' + env.LINK_KEY)), 'AES-GCM', false, ['encrypt', 'decrypt']); }
+async function lock(env, t) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await linkKey(env), new TextEncoder().encode(t))); return btoa(String.fromCharCode(...iv, ...c)); }
+async function unlock(env, s) { const b = b64bytes(s); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await linkKey(env), b.slice(12))); }
+
+/* only public https addresses */
+function safeUrl(s) {
+  let u; try { u = new URL(s); } catch (e) { bad('link'); }
+  const h = u.hostname.toLowerCase(); if (u.protocol !== 'https:' || u.port || u.username || u.password || !/^[a-z0-9.-]+\.[a-z][a-z0-9-]*[a-z0-9]$/.test(h) || /(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|onion|arpa)$/.test(h)) bad('link');
+  return u;
+}
+/* what a parent pasted -> {url, lg}. Google's page and "add" links are turned into its calendar file. */
+function cleanLink(raw) {
+  let s = String(raw || '').trim(); if (s.length > 2000) bad('link'); s = s.replace(/^(webcals?|http):\/\//i, 'https://'); if (!/^https:\/\//i.test(s)) bad('link');
+  const u = safeUrl(s), h = u.hostname.toLowerCase().replace(/^www\./, '');
+  if (h === 'hockeywinnipeg.ca' && /team-schedules|2nd-half/.test(u.pathname)) return { lg: /female/.test(u.pathname) ? 'hwf' : 'hwm' }; if (h === 'winnipegaa.com') return { lg: 'aa' };
+  if (h === 'calendar.google.com' && !/\/ical\//.test(u.pathname)) { let id = u.searchParams.get('src') || ''; const c = u.searchParams.get('cid'); if (!id && c) { if (/@/.test(c)) id = c; else try { id = atob(c.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) {} } if (/@/.test(id)) return { url: 'https://calendar.google.com/calendar/ical/' + encodeURIComponent(id) + '/public/basic.ics' }; }
+  return { url: u.href };
+}
+async function read(url) {
+  const stop = AbortSignal.timeout(15000);
+  try {
+    for (let i = 0; i < 5; i++) {
+      const r = await fetch(safeUrl(url).href, { redirect: 'manual', signal: stop, headers: { 'User-Agent': AGENT, Accept: 'text/calendar, text/html, application/json;q=0.9, */*;q=0.5' } });
+      if (r.status >= 300 && r.status < 400 && r.headers.get('Location')) { url = new URL(r.headers.get('Location'), url).href; continue; }
+      if (r.status === 404 || r.status === 410) bad('gone'); if (r.status === 401 || r.status === 403) bad('private'); if (!r.ok) bad('down');
+      const parts = [], rd = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > CAL_MAX) { rd.cancel().catch(() => {}); bad('big'); } parts.push(value); }
+      const all = new Uint8Array(n); let p = 0; parts.forEach(x => { all.set(x, p); p += x.length; }); return new TextDecoder().decode(all).replace(/^\ufeff/, '');
+    }
+    bad('gone');
+  } catch (e) { if (e instanceof CalError) throw e; bad(stop.aborted ? 'slow' : 'down'); }
+}
+
+/* ---- time zones: Winnipeg times are taken as they are written, everything else is turned into Winnipeg time ---- */
+const ZONES = { 'eastern standard time': 'America/Toronto', 'mountain standard time': 'America/Edmonton', 'pacific standard time': 'America/Vancouver', 'atlantic standard time': 'America/Halifax', 'canada central standard time': 'America/Regina', utc: 'UTC', gmt: 'UTC', 'etc/utc': 'UTC' };
+const fmts = {};
+function zone(id) {
+  const s = String(id || '').replace(/^\/[^/]+\/[^/]+\//, '').trim(), l = s.toLowerCase(); if (!s || /winnipeg/.test(l) || l === 'central standard time') return '';   // Outlook's name for a Winnipeg calendar
+  const z = ZONES[l] || s; if (fmts[z] === undefined) try { fmts[z] = new Intl.DateTimeFormat('en-CA', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { fmts[z] = null; }
+  return fmts[z] ? z : '';
+}
+const wallMs = (d, t) => day(d) + (+t.slice(0, 2) * 60 + +t.slice(3, 5)) * 60000;
+function moment(d, t, z) {
+  const g = wallMs(d, t); if (!z) return g - WPG; if (z === 'UTC') return g;
+  const off = ms => { const p = {}; fmts[z].formatToParts(ms).forEach(x => { p[x.type] = x.value; }); return wallMs(p.year + '-' + p.month + '-' + p.day, p.hour + ':' + p.minute) - Math.floor(ms / 60000) * 60000; };
+  return g - off(g - off(g));
+}
+
+/* ---- calendar files (ICS) ---- */
+const untext = s => s.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1');
+function lines(text) {
+  const out = []; let ev = null, skip = 0;
+  text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/).forEach(l => {
+    const m = /^([A-Za-z0-9-]+)((?:;[^=;:]+=(?:"[^"]*"|[^;:]*))*):(.*)$/.exec(l); if (!m) return; const n = m[1].toUpperCase(), v = m[3].trim();
+    if (n === 'BEGIN') { if (!ev && v.toUpperCase() === 'VEVENT') { ev = {}; out.push(ev); } else if (ev) skip++; return; } if (n === 'END') { if (skip) skip--; else if (v.toUpperCase() === 'VEVENT') ev = null; return; }
+    if (!ev || skip) return; const par = {}; (m[2].match(/;[^=;:]+=(?:"[^"]*"|[^;:]*)/g) || []).forEach(p => { const i = p.indexOf('='); par[p.slice(1, i).toUpperCase()] = p.slice(i + 1).replace(/"/g, ''); }); (ev[n] = ev[n] || []).push({ v, par });
+  });
+  return out;
+}
+function dt(p, v) {
+  const m = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(?:\d\d)?(Z)?)?$/.exec(v || (p && p.v) || ''); if (!m) return null; const d = m[1] + '-' + m[2] + '-' + m[3]; if (isNaN(day(d)) || iso(day(d)) !== d) return null;
+  if (!m[4]) return { d, all: true, ms: day(d) }; const t = m[4] + ':' + m[5], z = m[6] ? 'UTC' : zone(p.par.TZID); return { d, t, z, ms: moment(d, t, z) };
+}
+const DOWS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], dow = d => (new Date(day(d)).getUTCDay() + 6) % 7, mon = d => plus(d, -dow(d));
+/* the dates a rule makes, from its first date on (own time zone), up to `to` */
+function ruleDates(R, s, to) {
+  const f = R.FREQ, iv = Math.max(1, +R.INTERVAL || 1), max = R.COUNT ? +R.COUNT : 5000, by = (R.BYDAY || '').split(',').filter(Boolean).map(x => { const m = /^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$/.exec(x); return m && [m[1] ? +m[1] : 0, DOWS.indexOf(m[2])]; }).filter(Boolean), md = (R.BYMONTHDAY || '').split(',').filter(Boolean).map(Number), mo = (R.BYMONTH || '').split(',').filter(Boolean).map(Number), pos = (R.BYSETPOS || '').split(',').filter(Boolean).map(Number), out = [];
+  const U = R.UNTIL ? dt({ par: {} }, R.UNTIL) : null, ends = d => (U ? (U.all ? d > U.d : s.all ? d > local(U.ms).d : moment(d, s.t, /Z$/.test(R.UNTIL) ? s.z : '') > (/Z$/.test(R.UNTIL) ? U.ms : wallMs(U.d, U.t) - WPG)) : false);
+  const month = (y, m) => { const n = new Date(Date.UTC(y, m, 0)).getUTCDate(), all = Array.from({ length: n }, (_, i) => y + '-' + pad(m) + '-' + pad(i + 1)); let l;
+    if (by.length) l = all.filter((d, i) => by.some(b => b[1] === dow(d) && (!b[0] || (b[0] > 0 ? Math.floor(i / 7) + 1 === b[0] : Math.floor((n - 1 - i) / 7) + 1 === -b[0]))) && (!md.length || md.indexOf(i + 1) >= 0)); else l = (md.length ? md : [+s.d.slice(8)]).map(x => all[x < 0 ? n + x : x - 1]).filter(Boolean).sort();
+    return pos.length ? pos.map(x => l[x < 0 ? l.length + x : x - 1]).filter(Boolean).sort() : l; };
+  for (let i = 0; i < 5000; i++) {
+    let l;
+    if (f === 'DAILY') { const d = plus(s.d, i * iv); l = by.length && !by.some(b => b[1] === dow(d)) ? [] : [d]; if (d > to) break; }
+    else if (f === 'WEEKLY') { const w = plus(R.WKST === 'SU' ? plus(s.d, -((dow(s.d) + 1) % 7)) : mon(s.d), i * iv * 7); if (w > to) break; const days = by.length ? by.map(b => b[1]) : [dow(s.d)]; l = Array.from({ length: 7 }, (_, k) => plus(w, k)).filter(d => days.indexOf(dow(d)) >= 0); }
+    else if (f === 'MONTHLY') { const k = +s.d.slice(0, 4) * 12 + +s.d.slice(5, 7) - 1 + i * iv, y = Math.floor(k / 12), m = k % 12 + 1; if (y + '-' + pad(m) > to.slice(0, 7)) break; l = month(y, m); }
+    else if (f === 'YEARLY') { const y = +s.d.slice(0, 4) + i * iv; if (String(y) > to.slice(0, 4)) break; l = [].concat(...(mo.length ? mo : [+s.d.slice(5, 7)]).map(m => month(y, m))); }
+    else return [s.d];
+    for (const d of l) { if (d < s.d || (mo.length && mo.indexOf(+d.slice(5, 7)) < 0)) continue; if (d > to || ends(d) || out.length >= max) return out; out.push(d); }
+  }
+  return out;
+}
+function when(a, b, adj) {      // start and end -> how the app writes it down
+  if (a.all) { const last = b && b.all && b.d > a.d ? plus(b.d, -1) : a.d; return last > a.d ? { d: a.d, all: true, end: last } : { d: a.d, all: true }; }
+  const s = local(a.ms + adj), e = b && !b.all && b.ms > a.ms ? local(b.ms + adj) : null; if (e && b.ms - a.ms > 20 * 3600000) return e.d > s.d ? { d: s.d, all: true, end: e.d } : { d: s.d, all: true };
+  return e ? { d: s.d, s: s.t, e: e.t } : { d: s.d, s: s.t };
+}
+const kindOf = t => (/practi[cs]e|\bice time\b|training/i.test(t) ? 'practice' : /tourn|regatta|jamboree/i.test(t) ? 'tournament' : /workout|dryland/i.test(t) ? 'workout' : /\bgame\b|\bmatch\b|\bvs?\b\.?|\sat\s|@/i.test(t) ? 'game' : 'other');
+const OFF = /\bcancel+ed\b|\bpostponed\b/i, TBD = /\bT\.?B\.?[DAC]\b/i;
+function readIcs(text, from, to, adj) {
+  if (!/BEGIN:VCALENDAR/i.test(text.slice(0, 5000))) bad('not');
+  const one = (e, k) => (e[k] ? e[k][0] : null), byUid = {}, out = [], used = {};
+  lines(text).forEach((e, i) => { const s = dt(one(e, 'DTSTART')); if (!s) return; const uid = (one(e, 'UID') || { v: 'x' + i }).v.replace(/_R\d{8}(T\d{6}Z?)?(?=@|$)/, ''), u = (byUid[uid] = byUid[uid] || { main: [], over: [] }); (one(e, 'RECURRENCE-ID') ? u.over : u.main).push({ e, s }); });
+  const make = (e, s, k, base) => {
+    let b = dt(one(e, 'DTEND')); if (!b && one(e, 'DURATION')) { const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?$/.exec(one(e, 'DURATION').v); if (m) { const ms = (((+m[1] || 0) * 7 + (+m[2] || 0)) * 24 + (+m[3] || 0)) * 3600000 + (+m[4] || 0) * 60000; b = s.all ? { all: true, d: plus(s.d, Math.round(ms / 864e5)) } : { ms: s.ms + ms }; } }
+    else if (b) { const s0 = dt(one(e, 'DTSTART')); b = s0.all ? (b.all ? { all: true, d: plus(s.d, Math.round((day(b.d) - day(s0.d)) / 864e5)) } : null) : b.all ? null : { ms: s.ms + b.ms - s0.ms }; }
+    const t = cut(untext((one(e, 'SUMMARY') || { v: '' }).v), 80), loc = cut(untext((one(e, 'LOCATION') || { v: '' }).v), 200); let w = when(s, b, adj);
+    if (TBD.test(t) && (w.all ? !w.end : w.s === '00:00')) w = { d: w.d, tbd: true };
+    if (w.d < from || w.d > to) return; while (used[k]) k += '+'; used[k] = 1; out.push({ k, base, t, w, loc: TBD.test(loc) && loc.length < 8 ? '' : loc, x: /^CANCELLED$/i.test((one(e, 'STATUS') || { v: '' }).v) || OFF.test(t), kd: kindOf(t) });
+  };
+  Object.keys(byUid).forEach(uid => {
+    const { main, over } = byUid[uid], occ = {}, seq = m => +((one(m.e, 'SEQUENCE') || { v: 0 }).v) || 0, solo = main.filter(m => !m.e.RRULE && !m.e.RDATE), rep = main.filter(m => m.e.RRULE || m.e.RDATE);
+    solo.sort((a, b) => seq(b) - seq(a)).forEach((m, i) => { if (!over.length || !i) occ[m.s.ms] = { k: uid + (i ? '#' + m.s.d : ''), e: m.e, s: m.s }; });
+    rep.forEach(m => {
+      const R = {}; if (m.e.RRULE) m.e.RRULE[0].v.toUpperCase().split(';').forEach(p => { const i = p.indexOf('='); R[p.slice(0, i)] = p.slice(i + 1); });
+      const ex = {}; (m.e.EXDATE || []).forEach(p => p.v.split(',').forEach(v => { const x = dt(p, v); if (x) ex[x.ms] = 1; if (x && x.all) ex['d' + x.d] = 1; }));
+      const l = m.e.RRULE ? ruleDates(R, m.s, plus(to, 31)) : [m.s.d]; if (l[0] !== m.s.d) l.unshift(m.s.d);
+      const pts = l.map(d => (m.s.all ? { d, all: true, ms: day(d) } : { d, t: m.s.t, z: m.s.z, ms: moment(d, m.s.t, m.s.z) })); (m.e.RDATE || []).forEach(p => p.v.split(',').forEach(v => { const x = dt(p, v.split('/')[0]); if (x) pts.push(x); }));
+      /* named by its week and place in that week, so moving Tuesdays to Wednesdays keeps every date's driver */
+      const n = {}; pts.forEach(p => { const w = mon(p.d), i = (n[w] = (n[w] || 0) + 1); if (p.d < plus(from, -31) || ex[p.ms] || ex['d' + p.d]) return; occ[p.ms] = { k: uid + '#' + w + '.' + i, e: m.e, s: p }; });
+    });
+    over.forEach(m => { const r = dt(one(m.e, 'RECURRENCE-ID')), o = occ[r && r.ms] || (r && r.all && Object.values(occ).find(z => z.s.d === r.d)); if (o) { o.e = m.e; o.s = m.s; o.own = 1; } else if (r && !rep.length) occ['o' + r.ms] = { k: uid + '#' + r.d, e: m.e, s: m.s }; else if (r && m.s.d >= from) occ['o' + r.ms] = { k: uid + '#' + mon(r.d) + '.' + r.d, e: m.e, s: m.s }; });
+    Object.values(occ).forEach(o => make(o.e, o.s, o.k, uid));
+  });
+  return out.sort((a, b) => (a.w.d + (a.w.s || '') < b.w.d + (b.w.s || '') ? -1 : 1));
+}
+
+/* ---- league pages ---- */
+const cell = h => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#0?39;|&rsquo;|&#8217;/g, "'").replace(/&quot;/g, '"').replace(/&amp;|&#038;/g, '&').replace(/\s+/g, ' ').trim();
+/* "7:15" is evening unless it says AM */
+function clock(s) { const m = /^(\d{1,2}):(\d\d)\s*([ap])?\.?m?\.?$/i.exec(s || ''); if (!m || +m[1] > 23) return null; let h = +m[1]; if (h < 13) h = h % 12 + ((m[3] || 'p').toLowerCase() === 'p' ? 12 : 0); return pad(h) + ':' + m[2]; }
+/* Hockey Winnipeg: a table with each game once per team. The rows are in the page, or in a second file the page asks for. */
+async function hwRows(url) {
+  const h = await read(url), at = h.indexOf('TSDiv'); if (at < 0) bad('changed'); let out = [];
+  const heads = (/<tr[^>]*>((?:(?!<\/tr>)[\s\S])*TSTeam[\s\S]*?)<\/tr>/.exec(h) || ['', ''])[1].split(/<\/th>/).map(cell), ix = ['Division', 'Team', 'Date', 'Time', 'Arena', 'Home', 'Visitor'].map(n => heads.indexOf(n)), re = /<tr[^>]*ninja_table_row_\d+[^>]*>([\s\S]*?)<\/tr>/g; let m;
+  if (ix.every(i => i >= 0)) while ((m = re.exec(h))) { const c = m[1].split(/<\/td>/).map(cell); if (c.length >= 10) out.push(ix.map(i => c[i])); }
+  if (!out.length) {
+    for (const q of h.matchAll(/"data_request_url":"([^"]+)"/g)) { const u = q[1].replace(/\\u0026/g, '&').replace(/\\\//g, '/'); if (!u.startsWith('https://www.hockeywinnipeg.ca/')) continue; const j = parse(await read(u)); if (!Array.isArray(j)) continue; const r = j.map(x => x.value || x); if (r[0] && r[0].TSTeam) { out = r.map(x => [x.TSDiv, x.TSTeam, x.TSDateOnly, x.TSTime, x.TSArena, x.TST1, x.TST2].map(v => cell(String(v == null ? '' : v)))); break; } }
+  }
+  if (!out.length) bad('changed'); return out;
+}
+/* each half of the season has its own page. One that is not there yet is fine, as long as no game is known from it (see part). */
+async function hwBoth(lg) {
+  const part = [], got = await Promise.all(LEAGUES[lg].urls.map((u, i) => hwRows(u).then(l => l.map(r => r.concat(i + 1)), e => { if (['gone', 'changed'].indexOf(e.code) < 0) throw e; part.push((i + 1) + '|'); return []; })));
+  if (part.length === got.length) bad('changed'); return { rows: got[0].concat(got[1]), part };
+}
+function hwGames(rows, team) {
+  const n = {}, out = [];
+  rows.filter(r => r[0] + '|' + r[1] === team && r[6] && !/unavail/i.test(r[4])).map(r => { const m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(r[2]); return [m && +m[1] > 2000 ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : '', r]; }).sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach(([d, r]) => {
+    const pair = [r[7], r[0], r[5], r[6]].join('|'), i = (n[pair] = (n[pair] || 0) + 1), home = r[5] === r[1], s = clock(r[3]);   // no game numbers here: a game is its two teams, so a new date keeps its driver
+    out.push({ k: pair + '|' + i, base: pair + '|' + i, t: cut('Hockey ' + (home ? 'vs ' + r[6] : 'at ' + r[5]), 80), w: d ? (s ? { d, s } : { d, tbd: true }) : null, loc: cut(r[4], 80), x: !d, kd: 'game' });
+  });
+  return out;
+}
+const hwTeams = rows => { const s = {}; rows.forEach(r => { if (r[0] && r[1]) s[r[0] + '|' + r[1]] = [r[0], r[1]]; }); return Object.keys(s).map(v => ({ d: s[v][0], t: s[v][1], v })); };
+/* Winnipeg AA: one row per game, visitor first, each with its own number */
+async function aaRows(team, from) {
+  const us = d => d.slice(5, 7) + '-' + d.slice(8) + '-' + d.slice(0, 4), h = await read(LEAGUES.aa.url + '?from=' + us(from) + '&to=' + us(plus(from, 300)) + (team ? '&team=' + encodeURIComponent(team) : '')); if (!/Games? from/.test(h)) bad('changed'); const out = [];
+  for (const m of h.matchAll(/<tr class="d-none d-lg-block"[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const r = m[1], d = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s*<br/.exec(r), tm = [...r.matchAll(/<a href="[^"]*\/team\/(\d+)\/home"[^>]*>\s*([^<\s][^<]*)<\/a>\s*<span[^>]*>([^<]*)/g)], c = r.split(/<\/td>/)[2] || '', id = /\/(?:game|scoresheet)[a-z-]*\/(\d+)/.exec(r); if (!d || tm.length < 2 || !id) continue;
+    const ar = /<a href="[^"]*\/arena\/\d+"([^>]*)>([^<]*)/.exec(c), ti = ar && /title="([^"]+)"/.exec(ar[1]), clk = /\d{1,2}:\d\d\s*[AP]M/i.exec(cell(c));
+    out.push({ id: id[1], d: d[3] + '-' + pad(d[1]) + '-' + pad(d[2]), away: [tm[0][1], cell(tm[0][2]), cell(tm[0][3])], home: [tm[1][1], cell(tm[1][2]), cell(tm[1][3])], s: clk ? clock(clk[0]) : null, done: !clk && /final|\d+\s*-\s*\d+/i.test(cell(c)), x: OFF.test(cell(c)), loc: ar ? cell(ti ? ti[1] : ar[2]) : '' });
+  }
+  return out;
+}
+const aaGames = (rows, team) => rows.filter(g => g.home[0] === team || g.away[0] === team).map(g => ({ k: 'g' + g.id, base: 'g' + g.id, t: cut('Hockey ' + (g.home[0] === team ? 'vs ' + g.away[1] : 'at ' + g.home[1]), 80), w: g.s ? { d: g.d, s: g.s } : { d: g.d, tbd: true }, loc: cut(g.loc, 80), x: g.x, kd: 'game', done: g.done }));
+const aaTeams = rows => { const s = {}; rows.forEach(g => [g.home, g.away].forEach(t => { s[t[0]] = t; })); return Object.values(s).map(t => ({ d: t[2], t: t[1], v: t[0] })); };
+
+/* everything on one calendar, the same shape whatever it is */
+async function gather(o) { try { return await reading(o); } catch (e) { if (o.lg && e.code === 'private') bad('blocked'); throw e; } }
+async function reading(o) {
+  const today = local(Date.now()).d, adj = [-60, 60].indexOf(o.adj) >= 0 ? o.adj * 60000 : 0; if (!o.lg) return { list: readIcs(await read(o.url), plus(today, -30), plus(today, CAL_AHEAD), adj) };
+  const aa = o.lg === 'aa', both = aa ? null : await hwBoth(o.lg), rows = aa ? await aaRows(o.team, plus(today, -2)) : both.rows; if (!o.team) { const t = (aa ? aaTeams : hwTeams)(rows); if (!t.length) bad('empty'); return { teams: t.sort((a, b) => (a.d + a.t < b.d + b.t ? -1 : 1)) }; }
+  const list = (aa ? aaGames : hwGames)(rows, o.team); if (!list.length) bad(aa ? 'empty' : 'team'); return { list, part: aa ? [] : both.part };
+}
+const last = w => (w.all && w.end) || w.d, sameW = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+const coming = (list, today) => list.filter(i => i.w && last(i.w) >= today && !i.done);
+/* "Example Arena, 1 Example Road" -> its name and its address */
+function placeOf(loc) { const a = loc.split(/\s*,\s*/), n = /[a-z]/i.test(a[0]) ? a[0] : loc; return { n: cut(n, 60), a: loc.length > n.length ? cut(loc, 120) : '' }; }
+
+/* ---- putting one reading into the schedule ---- */
+async function reconcile(db, src, cfg, list, part) {
+  const now = Date.now(), today = local(now).d, rec = {}, st = [], up = coming(list, today);
+  ((await db.prepare("SELECT id, f, v, u FROM fld WHERE substr(id, 1, 1) IN ('e', 'f', 'p', 'c')").all()).results || []).forEach(r => { (rec[r.id] = rec[r.id] || {})[r.f] = { v: parse(r.v, null), u: r.u }; });
+  const val = (id, f) => { const x = rec[id] && rec[id][f]; return x ? x.v : undefined; }, known = {}, rows = (await db.prepare('SELECT k, base, ev, miss FROM srcev WHERE src = ?1').bind(src.id).all()).results || []; rows.forEach(r => { known[r.k] = r; });
+  const first = !rows.length, live = r => { const w = val(r.ev, 'when'); return !!w && !val(r.ev, '_del') && last(w) >= today; }; if (!up.length && rows.some(live)) bad('empty'); if ((part || []).some(x => rows.some(q => q.k.startsWith(x) && live(q)))) bad('changed');
+  /* an edit made on a phone always wins: our own write only counts as a moment newer than the value it replaces */
+  const put = (id, f, v, u) => { const o = rec[id] && rec[id][f]; if (o && JSON.stringify(o.v) === JSON.stringify(v)) return; const t = u || (o ? o.u + 1 : now); (rec[id] = rec[id] || {})[f] = { v, u: t }; st.push(putField(db, id, f, v, t, 'calendar')); };
+  const seeP = async loc => {
+    const l = norm(loc); if (!l) return null; const id = 'p_' + (await sha('place:' + l)).slice(0, 16); if (rec[id]) return val(id, '_del') ? null : id; const o = placeOf(loc);
+    const have = Object.keys(rec).find(i => i[0] === 'p' && !val(i, '_del') && [norm(o.n), l].indexOf(norm(val(i, 'n'))) >= 0); if (have) return have; put(id, 'n', o.n); if (o.a) put(id, 'a', o.a); return id;
+  };
+  const link = (k, base, ev) => st.push(db.prepare('INSERT INTO srcev (src, k, base, ev, miss) VALUES (?1, ?2, ?3, ?4, 0) ON CONFLICT(src, k) DO UPDATE SET ev = excluded.ev, miss = 0').bind(src.id, k, base, ev));
+  const here = {}; list.forEach(i => { here[i.k] = 1; }); const lost = rows.filter(r => !here[r.k] && live(r)), bases = {}; rows.forEach(r => { bases[r.base] = 1; });
+  const mineF = ev => { const v = val('f_' + ev.slice(2), 'v'); return !v || v.src === src.id || !rec['c_' + v.src] || val('c_' + v.src, '_del') ? 1 : 0; };
+  const singles = {}, spot = (w, t) => w.d + (w.s || (norm(t) ? '|' + norm(t) : '')); Object.keys(rec).forEach(id => { const w = val(id, 'when'); if (id[0] !== 'e' || !w || val(id, 'rep') || val(id, '_del')) return; const k = spot(w, val(id, 't')); if (k !== w.d) (singles[k] = singles[k] || []).push(id); });
+  const ours = id => (val(id, 'sp') || 'other') === cfg.sp && (val(id, 'who') || []).some(m => cfg.who.indexOf(m) >= 0), mins = s => +s.slice(0, 2) * 60 + +s.slice(3);
+  /* not surely the same game, but close: parents are asked. Either it went missing here and came back with another ID and time, or another calendar (or a parent) has it within the hour. */
+  const like = it => {
+    const l = lost.find(q => { const v = val('f_' + q.ev.slice(2), 'v'); return v && norm(v.t) === norm(it.t) && Math.abs(day(v.w.d) - day(it.w.d)) <= 14 * 864e5; }); if (l) return l.ev; if (!it.w.s) return;
+    for (const k in singles) if (k.startsWith(it.w.d) && k[10] !== '|' && Math.abs(mins(k.slice(10)) - mins(it.w.s)) <= 60) { const id = singles[k].find(i => ours(i) && !val(i, 'x') && !rows.some(q => q.ev === i)); if (id) return id; }
+  };
+  let made = 0;
+  for (const it of list) {
+    let r = known[it.k], isNew = false;
+    if (!r) {
+      if (!it.w || it.done || last(it.w) < today) continue;
+      /* a calendar that gives the same game a new ID: nothing else about it changed */
+      const i = lost.findIndex(l => sameW((val('f_' + l.ev.slice(2), 'v') || {}).w, it.w) && norm((val('f_' + l.ev.slice(2), 'v') || {}).t) === norm(it.t));
+      if (i >= 0) { r = lost.splice(i, 1)[0]; st.push(db.prepare('DELETE FROM srcev WHERE src = ?1 AND k = ?2').bind(src.id, r.k)); link(it.k, it.base, r.ev); }
+      else {
+        /* the same person at the same sport at the same minute is the same game, whoever put it there first */
+        const twin = (singles[spot(it.w, it.t)] || []).find(id => ours(id) && !rows.some(q => q.ev === id));
+        const ev = twin || 'e_' + (await sha(src.id + '|' + it.k)).slice(0, 20); if (!twin && (rec[ev] || made >= CAL_MANY)) { if (rec[ev]) link(it.k, it.base, ev); continue; }
+        link(it.k, it.base, ev); r = { ev, base: it.base }; if (!twin) { made++; isNew = true; }
+      }
+    } else if (r.miss) st.push(db.prepare('UPDATE srcev SET miss = 0 WHERE src = ?1 AND k = ?2').bind(src.id, it.k));
+    const ev = r.ev, fid = 'f_' + ev.slice(2), was = val(fid, 'v'); if (val(ev, '_del') || !mineF(ev) || it.done) continue; if (!isNew && !it.w) { if (was && !was.x) { const v = Object.assign({}, was, { x: true, chg: (was.chg || []).concat([{ a: now, f: 'x', o: false }]).slice(-6) }); if (!val(ev, 'x')) put(ev, 'x', true); put(fid, 'v', v); } continue; }
+    const l = norm(it.loc), p = was && was.l === l ? was.p : await seeP(it.loc), v = { src: src.id, w: it.w, p, l, t: it.t, x: !!it.x }, chg = was && was.src === src.id ? (was.chg || []).slice() : [];
+    if (isNew) {
+      put(ev, 'who', cfg.who); put(ev, 'sp', cfg.sp); put(ev, 'kd', it.kd); put(ev, 't', it.t); put(ev, 'when', it.w); if (p) put(ev, 'p', p); if (it.x) put(ev, 'x', true); const q = like(it); if (q) v.like = q; if (!first && !bases[it.base]) chg.push({ a: now, f: 'new' });
+    } else if (was) {
+      if (was.like) v.like = was.like;
+      [['w', 'when'], ['p', 'p'], ['x', 'x'], ['t', 't']].forEach(([a, b]) => { if (sameW(was[a], v[a])) return; if (a !== 't') chg.push({ a: now, f: a, o: was[a] == null ? null : was[a] }); const c = val(ev, b); if (a === 'w' && val(ev, 'rep')) return; if (a === 'x' ? !!c === !!was.x : a === 'w' ? sameW(c, was.w) : (c || '') === (was[a] || '')) put(ev, b, v[a]); });
+    }
+    if (chg.length) v.chg = chg.slice(-6); if (JSON.stringify(v) !== JSON.stringify(was)) put(fid, 'v', v, now);
+  }
+  /* missing: nothing is taken away. After two good readings in a row without it, parents are told. */
+  for (const r of lost) { const fid = 'f_' + r.ev.slice(2), v = val(fid, 'v'); st.push(db.prepare('UPDATE srcev SET miss = miss + 1 WHERE src = ?1 AND k = ?2').bind(src.id, r.k)); if (r.miss + 1 >= 2 && v && v.src === src.id && !v.gone) put(fid, 'v', Object.assign({}, v, { gone: now })); }
+  for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50));
+  return { made, coming: up.length };
+}
+/* what parents see about a calendar. Never the link. */
+const shown = (s, cfg) => ({ n: cfg.n, h: s.host, lg: cfg.lg || '', tm: cfg.tm || '', who: cfg.who, sp: cfg.sp, adj: cfg.adj || 0, ok: s.ok || 0, err: s.err || '' });
+const tell = (db, s, cfg) => putField(db, 'c_' + s.id, 'v', shown(s, cfg), Date.now(), 'calendar').run();
+async function check(env, id) {
+  const db = env.DB, now = Date.now(), s = await db.prepare('UPDATE src SET busy = ?1 WHERE id = ?2 AND busy < ?3 RETURNING *').bind(now, id, now - 120000).first(); if (!s) return { error: 'busy', message: 'It is being checked right now. Try again in a minute.' };
+  const cfg = parse(s.cfg, {}); let r = null;
+  try { const g = await gather(Object.assign({}, cfg, { url: s.enc ? await unlock(env, s.enc) : '' })); r = await reconcile(db, s, cfg, g.list, g.part); s.ok = now; s.err = ''; }
+  catch (e) { s.err = e instanceof CalError ? e.code : 'down'; if (!(e instanceof CalError)) console.error('calendar', id, e && e.name); }   // the kind of trouble only, never the link
+  await db.prepare('UPDATE src SET busy = 0, ok = ?1, err = ?2 WHERE id = ?3').bind(s.ok || 0, s.err, id).run(); if (await db.prepare('SELECT id FROM src WHERE id = ?1').bind(id).first()) await tell(db, s, cfg);
+  return s.err ? { error: s.err, message: SAY[s.err] || SAY.down } : Object.assign({ ok: true }, r);
+}
+async function checkAll(env) { await ensure(env.DB); for (const s of (await env.DB.prepare('SELECT id FROM src ORDER BY ok').all()).results || []) await check(env, s.id).catch(e => console.error('calendar', s.id, e && e.name)); }
+
+/* what parents can do with calendars */
+async function calendars(env, op, b, request) {
+  const db = env.DB, id = String(b.id || ''), row = op === 'cal-try' || op === 'cal-add' ? null : await db.prepare('SELECT * FROM src WHERE id = ?1').bind(id).first();
+  const people = () => (Array.isArray(b.who) ? b.who.filter(x => /^m_[A-Za-z0-9]{1,24}$/.test(x)).slice(0, 12) : []), sport = /^[a-z]{3,12}$/.test(b.sp || '') ? b.sp : 'other', adj = [-60, 60].indexOf(b.adj) >= 0 ? b.adj : 0;
+  const target = () => { const o = LEAGUES[b.lg] ? { lg: b.lg } : cleanLink(b.url); return Object.assign(o, { team: o.lg && b.team ? cut(b.team, 80) : '', adj }); }, hostOf = o => (o.lg ? LEAGUES[o.lg].host : new URL(o.url).hostname.replace(/^www\./, ''));
+  try {
+    if (op === 'cal-try') {
+      const s = await strikes(db, request, 'cal'); if (s.n >= 60) return json({ error: 'locked', message: 'Too many tries. Wait an hour.' }, 429); await s.add();
+      const o = target(), g = await gather(o); if (g.teams) return json({ ok: true, lg: o.lg, name: LEAGUES[o.lg].name, teams: g.teams }); const l = coming(g.list, local(Date.now()).d); if (!l.length) bad('empty');
+      return json({ ok: true, lg: o.lg || '', host: hostOf(o), count: l.length, kd: l[0].kd, first: l.slice(0, 6).map(i => ({ t: i.t, w: i.w, loc: placeOf(i.loc).n, x: i.x })) });
+    }
+    if (op === 'cal-add') {
+      const o = target(), who = people(); if (!who.length) return json({ error: 'who', message: 'Pick who it is for.' }, 400); if (o.lg && !o.team) bad('team');
+      const n = (await db.prepare('SELECT COUNT(*) AS n FROM src').first()).n; if (n >= 20) return json({ error: 'full', message: 'That is 20 calendars already. Delete one first.' }, 400);
+      const s = { id: rand(12), enc: o.lg ? '' : await lock(env, o.url), host: hostOf(o) }, cfg = { n: cut(b.n, 40) || s.host, who, sp: sport, adj, lg: o.lg || '', team: o.team, tm: cut(b.tm, 60) };
+      await db.prepare("INSERT INTO src (id, enc, host, cfg, ok, err, busy) VALUES (?1, ?2, ?3, ?4, 0, '', 0)").bind(s.id, s.enc, s.host, JSON.stringify(cfg)).run(); const r = await check(env, s.id);
+      if (!r.ok) { await db.batch([db.prepare('DELETE FROM src WHERE id = ?1').bind(s.id), putField(db, 'c_' + s.id, '_del', true, Date.now(), 'calendar')]); return json(r, 400); } return json(Object.assign(r, { id: s.id }));
+    }
+    if (op === 'cal-same') {     // "yes, the same game": the older event stays, with its driver, packing and note, and follows the calendar
+      const ev = String(b.ev || ''), g = await db.prepare("SELECT v FROM fld WHERE id = ?1 AND f = 'v'").bind('f_' + ev.slice(2)).first(), f = g && parse(g.v, null), now = Date.now(); if (!f || !f.like) return json({ error: 'unknown', message: 'That was already answered on another phone.' }, 404);
+      await db.batch([db.prepare('DELETE FROM srcev WHERE src = ?1 AND ev = ?2').bind(f.src, f.like), db.prepare('UPDATE srcev SET ev = ?1, miss = 0 WHERE ev = ?2').bind(f.like, ev), putField(db, ev, '_del', true, now, 'calendar'), putField(db, 'f_' + ev.slice(2), 'v', null, now, 'calendar')]); await check(env, f.src); return json({ ok: true });
+    }
+    if (!row) return json({ error: 'unknown', message: 'That calendar was deleted on another phone.' }, 404); const cfg = parse(row.cfg, {});
+    if (op === 'cal-now') { const r = await check(env, id); return json(r, r.ok ? 200 : 400); }
+    if (op === 'cal-link') {
+      const o = target(); if (o.lg || cfg.lg) return json({ error: 'link', message: 'A league schedule has no link to replace. Delete it and add the new one.' }, 400); o.adj = cfg.adj; const l = coming((await gather(o)).list, local(Date.now()).d); if (!l.length) bad('empty');   // the old link stays until the new one is seen to work
+      await db.prepare('UPDATE src SET enc = ?1, host = ?2 WHERE id = ?3').bind(await lock(env, o.url), hostOf(o), id).run(); const r = await check(env, id); return json(r, r.ok ? 200 : 400);
+    }
+    const mine = async () => ((await db.prepare("SELECT e.ev AS id, a.v AS who, a.u AS wu, p.v AS sp, p.u AS pu, w.v AS w, f.v AS f FROM srcev e JOIN fld w ON w.id = e.ev AND w.f = 'when' JOIN fld f ON f.id = 'f_' || substr(e.ev, 3) AND f.f = 'v' LEFT JOIN fld a ON a.id = e.ev AND a.f = 'who' LEFT JOIN fld p ON p.id = e.ev AND p.f = 'sp' WHERE e.src = ?1").bind(id).all()).results || []).filter(r => (parse(r.f) || {}).src === id && last(parse(r.w) || { d: '' }) >= local(Date.now()).d);
+    if (op === 'cal-save') {
+      const who = people(); if (!who.length) return json({ error: 'who', message: 'Pick who it is for.' }, 400); const c = Object.assign({}, cfg, { n: cut(b.n, 40) || cfg.n, who, sp: sport, adj }), st = [];
+      /* its coming events change too, except where someone was changed by hand */
+      for (const r of await mine()) { if (r.who === JSON.stringify(cfg.who) && !sameW(cfg.who, who)) st.push(putField(db, r.id, 'who', who, r.wu + 1, 'calendar')); if (r.sp === JSON.stringify(cfg.sp) && cfg.sp !== sport) st.push(putField(db, r.id, 'sp', sport, r.pu + 1, 'calendar')); }
+      st.push(db.prepare('UPDATE src SET cfg = ?1 WHERE id = ?2').bind(JSON.stringify(c), id)); for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50)); await tell(db, row, c);
+      if (cfg.adj !== adj) { const r = await check(env, id); if (!r.ok) return json(r, 400); } return json({ ok: true });
+    }
+    if (op === 'cal-del') {
+      const now = Date.now(), st = b.events ? (await mine()).map(r => putField(db, r.id, '_del', true, now, 'calendar')) : []; const n = st.length;
+      st.push(putField(db, 'c_' + id, '_del', true, now, 'calendar'), putField(db, 'c_' + id, 'v', null, now, 'calendar'), db.prepare('DELETE FROM src WHERE id = ?1').bind(id), db.prepare('DELETE FROM srcev WHERE src = ?1').bind(id)); for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50)); return json({ ok: true, n });
+    }
+    return json({ error: 'unknown' }, 404);
+  } catch (e) { if (e instanceof CalError) return json({ error: e.code, message: SAY[e.code] || SAY.down }, 400); throw e; }
+}
+
 /* ---------- API ---------- */
 const phones = async (db, me) => ((await db.prepare('SELECT id, mem, dev, created, seen FROM phone WHERE gone = 0 ORDER BY created').all()).results || []).map(p => Object.assign(p, { me: p.id === me.id }));
 async function api(request, env, op) {
@@ -176,6 +485,7 @@ async function api(request, env, op) {
     if (op === 'sync') return json(await sync(env, me, b));
     if (op === 'leave') { await db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(me.id).run(); return json({ ok: true }); }
     if (me.role !== 'parent') return json({ error: 'parents', message: 'Only a parent can do that.' }, 403);
+    if (op.startsWith('cal-')) return await calendars(env, op, b, request);
     if (op === 'phones') return json({ ok: true, phones: await phones(db, me) });
     if (op === 'invite') {
       const mem = String(b.mem || ''), m = await db.prepare("SELECT (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = 'n') AS n, (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = '_del' AND v = 'true') AS d").bind(mem).first();
@@ -231,6 +541,7 @@ async function adminInstall(request, env) {
 }
 
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(checkAll(env)); },   // every 30 minutes
   async fetch(request, env) {
     const p = new URL(request.url).pathname;
     if (p.startsWith('/api/') && p !== '/api/health') return api(request, env, p.slice(5));

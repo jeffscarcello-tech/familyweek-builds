@@ -27,12 +27,14 @@
   const root_ = e => e.root || e.id.slice(2);
   const compact = d => d.replace(/-/g, ''), wide = s => s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
   const keyOf = (e, week, l) => e.rep && !(e.rep.one === week && l === 'a') ? root_(e) + '_' + compact(week) + '_' + l : root_(e);
+  /* a place marked "same place as" another one stands for that one */
+  const place = id => { const p = id && get(id), q = p && p.as && get(p.as); return q ? q.id : id || null; };
   function inst(e, key, od) {
     const o = get('o_' + key) || {}; if (o.gone) return null;
     const w = o.when || (od ? Object.assign({}, e.when, { d: od, end: e.when.end ? T.add(od, T.diff(e.when.d, e.when.end)) : undefined }) : e.when), n = get('n_' + key);
     const pick = f => (o[f] != null ? o[f] : e[f]);
     return { key, ev: e.id, od: od || e.when.d, rep: !!e.rep, one: Object.keys(o).some(k => k !== 'id' && o[k] != null), d: w.d, s: w.tbd || w.all ? null : w.s, e: w.tbd || w.all ? null : w.e, tbd: !!w.tbd, all: !!w.all, end: w.all && w.end && w.end > w.d ? w.end : w.d,
-      who: (e.who || []).filter(m => get(m)), sp: pick('sp') || 'other', kd: pick('kd') || 'other', t: pick('t') || '', p: pick('p') || null, early: pick('early'), x: !!pick('x'), note: n && n.t || '' };
+      who: (e.who || []).filter(m => get(m)), sp: pick('sp') || 'other', kd: pick('kd') || 'other', t: pick('t') || '', p: place(pick('p')), early: pick('early'), x: !!pick('x'), note: n && n.t || '' };
   }
   /* the days of one repeating event between two dates (by its plan, before one-date changes) */
   function slots(e, from, to) {
@@ -159,11 +161,14 @@
   const callOff = (x, on) => put(x.rep ? 'o_' + x.key : x.ev, { x: !!on });
 
   const M = WG.m = {
+    carry, place, /* maybe the same game twice, and nobody has said it is two: not a clash */
+    asked: (a, b) => [[a, b], [b, a]].some(k => { const f = get('f_' + k[0]), v = f && f.v; return !!v && v.like === 'e_' + k[1] && !(get('z_' + k[0]) || {}).no; }),
+    aliases: id => all('p').filter(p => p.as === id),
     SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, create, edit, remove, callOff, pack, slots,
     sport: k => SPORTS.find(s => s[0] === k) || SPORTS[SPORTS.length - 1],
     people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
     color: m => COLORS[((m && +m.c) || 0) % COLORS.length],
-    places: () => { const c = {}; all('e').forEach(e => { if (e.p) c[e.p] = (c[e.p] || 0) + 1; }); return all('p').sort((a, b) => (c[b.id] || 0) - (c[a.id] || 0) || String(a.n).localeCompare(b.n)); },
+    places: () => { const c = {}; all('e').forEach(e => { if (e.p) c[e.p] = (c[e.p] || 0) + 1; }); return all('p').filter(p => !(p.as && get(p.as))).sort((a, b) => (c[b.id] || 0) - (c[a.id] || 0) || String(a.n).localeCompare(b.n)); },
     raw: (id, f) => { const c = cur(id, f); return c && c[0]; },
     cache: (k, f) => { const i = '~' + k; return memo[i] !== undefined ? memo[i] : (memo[i] = f()); },   // forgotten at the next change
     /* ---- for the sync ---- */

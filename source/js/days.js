@@ -25,7 +25,7 @@
   }
   function card(x) {
     const t = M.times(x), done = M.over(x) && !x.x;
-    return '<button class="ev' + (x.x ? ' x' : '') + (done ? ' done' : '') + '" data-ev="' + U.esc(x.key) + '" style="--c:' + stripe(x) + '">' + avs(x) + '<span class="l"><b>' + U.esc(M.title(x)) + '</b>' + lines(x, t).map(l => '<small>' + U.esc(l).replace(/ (am|pm)\b/g, '&nbsp;$1') + '</small>').join('') + (done ? '' : WG.drives.lineHtml(x) + WG.drives.packLine(x)) + '</span><span class="t">' + (done ? '<b class="w">Done</b>' : right(x, t)) + '</span></button>';
+    return '<button class="ev' + (x.x ? ' x' : '') + (done ? ' done' : '') + '" data-ev="' + U.esc(x.key) + '" style="--c:' + stripe(x) + '">' + avs(x) + '<span class="l"><b>' + U.esc(M.title(x)) + '</b>' + lines(x, t).map(l => '<small>' + U.esc(l).replace(/ (am|pm)\b/g, '&nbsp;$1') + '</small>').join('') + (done ? '' : WG.cal.lineHtml(x) + WG.drives.lineHtml(x) + WG.drives.packLine(x)) + '</span><span class="t">' + (done ? '<b class="w">Done</b>' : right(x, t)) + '</span></button>';
   }
   /* the next time someone has to leave, looking a week ahead */
   function next() {
@@ -42,17 +42,17 @@
   }
   function today() {
     const d = T.today(), list = M.on(d), tom = T.add(d, 1), later = M.on(tom);
-    return '<div class="dayh">' + T.name(d) + ' <span>' + T.md(d) + '</span></div>' + WG.drives.newsHtml() + next() + WG.drives.strip(d, tom) + setup() +
+    return '<div class="dayh">' + T.name(d) + ' <span>' + T.md(d) + '</span></div>' + WG.drives.newsHtml() + next() + WG.cal.strip() + WG.drives.strip(d, tom) + setup() +
       (list.length ? list.map(WG.drives.claimCard).join('') : '<p class="none">' + (M.all('e').length || !parent() ? 'Nothing on today.' : 'No events yet. Example: “Hockey practice, leave 4:55 pm”.') + '</p>') +
       (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span></div>' + later.map(WG.drives.claimCard).join('') : '');
   }
   function week() {
     const a = T.add(T.today(), off * 7), days = Array.from({ length: 7 }, (_, i) => T.add(a, i));
-    return '<div class="wkn"><button class="btn" id="wkP" aria-label="Earlier week">‹</button><b>' + (off === 0 ? 'Next 7 days' : T.md(a) + ' to ' + T.md(days[6])) + '</b><button class="btn" id="wkN" aria-label="Later week">›</button></div>' + (off ? '<button class="btn" id="wkT">Back to this week</button>' : '') + WG.drives.strip(a, days[6]) +
+    return '<div class="wkn"><button class="btn" id="wkP" aria-label="Earlier week">‹</button><b>' + (off === 0 ? 'Next 7 days' : T.md(a) + ' to ' + T.md(days[6])) + '</b><button class="btn" id="wkN" aria-label="Later week">›</button></div>' + (off ? '<button class="btn" id="wkT">Back to this week</button>' : '') + WG.cal.strip() + WG.drives.strip(a, days[6]) +
       days.map(d => { const l = M.on(d), r = T.rel(d); return '<div class="dayh">' + (r === T.short(d) ? T.name(d) : r) + ' <span>' + (r === T.short(d) || r === T.name(d) ? T.md(d) : T.short(d)) + '</span></div>' + (l.length ? l.map(card).join('') : '<p class="none">Nothing on.</p>'); }).join('');
   }
   function bind(root) {
-    WG.drives.bind(root);
+    WG.drives.bind(root); WG.cal.bindStrip();
     root.querySelectorAll('[data-ev]').forEach(b => { b.onclick = () => WG.events.detail(b.dataset.ev); });
     root.querySelectorAll('[data-step]').forEach(b => { b.onclick = () => { const s = b.dataset.step; if (s === 'add') WG.events.add(); else WG.app.go('settings', s); }; });
     const go = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { off = f(); WG.app.render(true); }; };

@@ -12,11 +12,11 @@
     kv.push(['Place', p ? p.n + (p.a ? '\n' + p.a : '') + (p.m != null ? '\n' + T.mins(p.m) + ' drive' : '') : 'Not set']);
     if (x.rep) { const e = M.get(x.ev); kv.push(['Repeats', U.list(Object.values(e.rep.days).sort().map(d => DN[d])) + (e.rep.until ? ' until ' + T.short(e.rep.until) : ' every week')]); }
     if (x.note) kv.push(['Note', x.note]);
-    A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' + WG.drives.section(x) + '<div class="gap"></div>' +
+    A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' + WG.cal.section(x) + WG.drives.section(x) + '<div class="gap"></div>' +
       (par && t.why === 'drive' && p ? '<button class="btn" id="evDrive">Add drive time</button><p></p>' : '') +
       (p && p.a ? '<a class="btn" id="evMap" target="_blank" rel="noopener noreferrer" href="https://maps.apple.com/?daddr=' + encodeURIComponent(p.a) + '">Directions</a>' : '') +
       (par ? '<div class="row"><button class="btn" id="evOff">' + (x.x ? 'Back on' : 'Call it off') + '</button><button class="btn bad" id="evDel">Delete</button></div><div class="row"><button class="btn' + (WG.duty.need(x) ? '' : ' pri') + '" id="evEdit">Edit</button></div>' : ''));
-    WG.drives.bindSection(x); if (!par) return;
+    WG.drives.bindSection(x); if (!par) return; WG.cal.bindSection(x);
     if ($('#evDrive')) $('#evDrive').onclick = () => WG.people.place(p.id);
     $('#evOff').onclick = () => { if (!M.find(key)) return gone(); M.callOff(x, !x.x); A().closeSheet(); A().render(); A().toast(x.x ? 'Back on' : 'Called off. It stays on the list, crossed out.'); };
     $('#evEdit').onclick = () => { const y = M.find(key); if (!y) return gone(); form(y); };

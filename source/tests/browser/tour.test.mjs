@@ -1,11 +1,21 @@
 // Every screen and pop-up, at 375, 393 and 430 px both ways and 1280 px, light and dark, with a fake notch and home bar, with
 // long names, an empty family, lots of events and Largest text. Checks layout, tap sizes, button names and contrast.
 // Run: node source/tests/browser/tour.test.mjs [plain|long|xl|none|lots|kid]   (all kinds run side by side)
-import fs from 'node:fs'; import path from 'node:path'; import { chromium, startSite, installBuild, phone, seed, counter, layout, notch, clear, basics, DIST, SHOTS } from './kit.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { chromium, startSite, installBuild, phone, seed, counter, layout, notch, clear, basics, fakeWeb, ics, serverClock, DIST, SHOTS } from './kit.mjs';
+import { post } from './kit.mjs';
+const LG = 'https://www.hockeywinnipeg.ca/a-male-team-schedules', LGPAGE = '<tr>' + ['Division', 'Team', 'Date', 'Time', 'Arena', 'Days', 'Home', 'Visitor', 'Comment', 'Change Date'].map((c, i) => '<th class="' + ['TSDiv', 'TSTeam'][i] + '">' + c + '</th>').join('') + '</tr>' + Array.from({ length: 9 }, (_, i) => '<tr class="ninja_table_row_' + i + '"><td>' + ['U11 A1', 'Otters', '2027/2/' + (i + 1), '7:15', 'West Rink', '0', 'Otters', 'Voles ' + i, '', ''].join('</td><td>') + '</td></tr>').join('');
 const C = counter(), ok = C.log; C.quiet = true; const browser = await chromium.launch(), kinds = process.argv[2] ? [process.argv[2]] : ['plain', 'long', 'xl', 'none', 'lots', 'kid'];
 const VIEWS = [['375p', 375, 667], ['393p', 393, 852], ['430p', 430, 932], ['375l', 667, 375], ['393l', 852, 393], ['430l', 932, 430], ['1280', 1280, 800]], dir = path.join(SHOTS, 'tour'); fs.mkdirSync(dir, { recursive: true });
+const later = serverClock(), web = fakeWeb({});
+/* a calendar with a moved, a cancelled, a missing, a new and a maybe-double game, and one that stopped working */
+async function calendars(site, s, kind) {
+  const long = kind === 'long' || kind === 'xl', L = 'https://cal.example.com/' + kind + '.ics', t = long ? 'Under-13 provincial qualifying round robin game vs the Portage Plains Thunderhawks' : 'Game vs Comets', w = long ? 'The East Side Memorial Community Centre Arena number two, 9 Example Avenue' : 'East Rink, 9 Example Ave', add = b => post(site, 'cal-add', Object.assign({ who: ['m_al'], sp: 'hockey' }, b), s.key);
+  const e = [{ id: 'a', s: '20270110T180000', t, loc: w }, { id: 'b', s: '20270111T180000', t: t + ' 2', loc: w }, { id: 'c', s: '20270112T200000', t: t + ' 3', loc: w }, { id: 'z', s: '20270120T200000', t: t + ' 4' }]; web.pages[L] = ics(e); web.pages[L + '2'] = ics([{ id: 'q', s: '20270115T063000', t: 'Practice' }]);
+  const a = await add({ url: L, n: long ? 'Under-13 provincial team calendar, hockey' : 'Team app' }), b = await add({ url: L + '2', n: 'Rowing club', who: ['m_sa'], sp: 'rowing' }); e[0].s = '20270110T193000'; e[0].loc = 'West Rink'; e[1].raw = ['STATUS:CANCELLED']; e.splice(2, 1); e.push({ id: 'n', s: '20270113T190000', t: t + ' 5', loc: w }, { id: 'm', s: '20270112T183000', t: t + ' 6', loc: w }); web.pages[L] = ics(e); web.pages[L + '2'] = 404;
+  await post(site, 'cal-now', { id: a.id }, s.key); await post(site, 'cal-now', { id: a.id }, s.key); await post(site, 'cal-now', { id: b.id }, s.key); return b.id;
+}
 async function run(kind) {
-  const site = await startSite(); await installBuild(site.DB, DIST); const s = await seed(site, kind === 'xl' ? 'long' : kind), who = kind === 'kid' ? await s.invite('m_ki') : s, st = kind === 'xl' ? { text: 'xl' } : {}, P = await phone(browser, site, who, { st }), { page, tap } = P; let n = 0;
+  const site = await startSite(); await installBuild(site.DB, DIST); const s = await seed(site, kind === 'xl' ? 'long' : kind), stale = kind === 'none' || kind === 'kid' ? null : await calendars(site, s, kind), who = kind === 'kid' ? await s.invite('m_ki') : s, st = kind === 'xl' ? { text: 'xl' } : {}, P = await phone(browser, site, who, { st }), { page, tap } = P; let n = 0;
   async function look(name) {
     n++; const wide = kind === 'plain' || kind === 'long';
     for (const th of ['light', 'dark']) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, th);
@@ -23,6 +33,12 @@ async function run(kind) {
   if (kind !== 'kid') {
     await tap('[data-v=drives]'); await look('Drives');
     if (kind !== 'none') { await page.evaluate(() => __WG.WG.events.detail('s6')); await look('Event, one way'); await page.evaluate(() => __WG.WG.events.detail('s1')); await look('Event with a clash'); await tap('#drPick'); await look('Who drives'); await tap('[data-dr=ride]'); await look('Ride with'); await tap('#rdNo'); await tap('#evPack'); await look('Packing'); await page.evaluate(() => __WG.WG.drives.pack(__WG.WG.m.find('s6'), null, __WG.WG.app.closeSheet)); await look('Packing, two people'); await shut(); }
+    if (stale) {
+      await P.synced(); await page.evaluate(() => __WG.go('today')); ok(await page.isVisible('#toChg'), kind + ': the change strip shows'); await look('Today with changes'); await tap('#toChg'); await look('Schedule changes'); await shut();
+      const at = q => page.evaluate(q => { const M = __WG.WG.m, x = M.all('f').map(f => M.find(f.id.slice(2))).find(x => x && x.d === q); __WG.WG.events.detail(x.key); }, q); await at('2027-01-10'); await look('A moved game'); await tap('#calUse').catch(() => {}); await shut(); await page.evaluate(() => { const M = __WG.WG.m, x = M.all('f').map(f => M.find(f.id.slice(2))).find(x => x && x.d === '2027-01-10'); M.put(x.ev, { when: { d: '2027-01-10', s: '19:00' } }); __WG.WG.events.detail(x.key); }); await look('A time changed by hand'); await shut();
+      await part('cals'); await look('Calendars'); await tap('[data-cal]'); await look('One calendar'); await tap('#caNew'); await look('Replace link'); await shut(); await page.evaluate(i => __WG.WG.cal.one('c_' + i), stale); await look('A calendar that stopped'); await tap('#caDel'); await look('Delete a calendar'); await shut();
+      web.pages[LG] = LGPAGE; await part('cals'); await tap('#caAdd'); await look('Add a calendar'); await tap('[data-lg=hwm]'); await page.waitForSelector('#caDiv'); await page.selectOption('#caDiv', 'U11 A1'); await look('Pick a team'); await page.selectOption('#caTeam', 'U11 A1|Otters'); await tap('#caLook'); await page.waitForSelector('#caOk'); await look('What was found'); await shut();
+    } else { await part('cals'); await look('Calendars, none'); }
     await part('packs'); await look('Packing lists'); await tap('[data-pl=hockey]'); await look('Hockey list'); await shut();
     await page.evaluate(() => __WG.go('today')); await tap('[data-v=add]'); await look('Add'); await tap('.who button:nth-child(3)'); await tap('[data-h="6"]'); await tap('[data-v=new]'); await tap('[data-f=kd][data-v=other]'); await tap('#fMore'); await tap('[data-f=rep][data-v="1"]'); await look('Add, everything open'); await tap('[data-f=mode][data-v=all]'); await look('Add, all day'); await shut();
     for (const p of ['people', 'places', 'sports', 'backup']) { await part(p); await look(p); } await part('phones'); await page.waitForSelector('[data-ph]'); await look('phones'); await tap('#phAdd'); await look('Whose phone'); await page.tap('.who button:nth-child(2)'); await page.waitForSelector('#ivCode'); await look('Code'); await shut();

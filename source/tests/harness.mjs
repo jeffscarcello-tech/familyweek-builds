@@ -27,9 +27,17 @@ export function fakeGithub(files) {
   };
   return () => { globalThis.fetch = real; };
 }
+/* a made-up web: pages is {address: text, a number (status), or a function(url)}. Addresses seen are kept in web.asked. */
+export function fakeWeb(pages) {
+  const real = globalThis.fetch, web = { pages, asked: [], stop: () => { globalThis.fetch = real; } };
+  globalThis.fetch = async (u, o) => { const s = String(u && u.url || u); if (/^http:\/\/localhost/.test(s)) return real(u, o); web.asked.push(s); let p = web.pages[s]; if (p === undefined) p = web.pages[s.split('?')[0]]; if (typeof p === 'function') p = p(s); if (p instanceof Response) return p; if (p === 'dead') throw new TypeError('connect failed at ' + s); return typeof p === 'number' ? new Response('', { status: p }) : p == null ? new Response('no', { status: 404 }) : new Response(p); };
+  return web;
+}
+/* a calendar file. Each event: {id, t, s: '20270112T180000' or '20270112', e, loc, tz, raw: [more lines]} */
+export const ics = l => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTIMEZONE', 'TZID:America/Winnipeg', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'END:STANDARD', 'END:VTIMEZONE'].concat(...l.map(x => { const at = (k, v) => (v.length === 8 ? k + ';VALUE=DATE:' + v : /Z$/.test(v) ? k + ':' + v : k + ';TZID=' + (x.tz || 'America/Winnipeg') + ':' + v); return ['BEGIN:VEVENT', 'UID:' + x.id, at('DTSTART', x.s)].concat(x.e ? at('DTEND', x.e) : [], 'SUMMARY:' + (x.t || 'Game vs Comets'), x.loc ? 'LOCATION:' + x.loc.replace(/,/g, '\\,') : [], x.raw || [], 'BEGIN:VALARM', 'DESCRIPTION:not the title', 'SUMMARY:alarm', 'END:VALARM', 'END:VEVENT'); }), 'END:VCALENDAR').join('\r\n');
 export async function startSite(opts = {}) {
   const loader = await load('loader.js'), DB = makeD1();
-  const env = Object.assign({ DB, SETUP_CODE: 'SETUP234', ADMIN_PASSWORD: 'pw', SUPPORT_EMAIL: 'help@example.com' }, opts.env || {});
+  const env = Object.assign({ DB, SETUP_CODE: 'SETUP234', ADMIN_PASSWORD: 'pw', SUPPORT_EMAIL: 'help@example.com', LINK_KEY: 'a made-up key for tests' }, opts.env || {});
   const server = http.createServer(async (req, res) => {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
@@ -38,7 +46,7 @@ export async function startSite(opts = {}) {
     catch (e) { res.writeHead(500); res.end(String(e && e.stack || e)); }
   });
   await new Promise(r => server.listen(opts.port || 0, r));
-  return { url: 'http://localhost:' + server.address().port, env, DB, close: () => new Promise(r => server.close(r)) };
+  return { url: 'http://localhost:' + server.address().port, env, DB, loader, timer: async () => { const w = []; await loader.scheduled({}, env, { waitUntil: p => w.push(p) }); await Promise.all(w); }, close: () => new Promise(r => server.close(r)) };
 }
 export async function installBuild(DB, dist) {
   const updater = await load('updater.js');

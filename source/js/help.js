@@ -38,10 +38,22 @@
       ['A lost or old phone', 'Settings, <b>Phones</b>, tap it, then <b>Remove</b>. It stops getting the schedule at once, and clears itself the next time it is online.', ['Open Phones', 'settings', 'phones'], 'P'],
       ['Make the text larger', 'Settings, <b>Look and text size</b>: Normal, Large or Largest.', ['Open Look', 'settings', 'look']]
     ]],
+    ['cals', 'Calendars and leagues', [
+      ['Bring in a team calendar', 'Settings, <b>Calendars</b>, <b>Add a calendar</b>. Paste the link from the team app (look for Subscribe, Sync or Export), check what it found, pick who it is for, and add it.', ['Open Calendars', 'settings', 'cals'], 'P'],
+      ['Hockey Winnipeg and Winnipeg AA', 'Add a calendar, then pick the league, the division and the team. No link needed. For Hockey Winnipeg, both halves of the season come in once they are posted.', ['Open Calendars', 'settings', 'cals'], 'P'],
+      ['How fresh is it?', 'Checked every 30 minutes. But Google and some team apps pass changes on hours late, so look at the team app itself on game day.', null, 'P'],
+      ['Something changed', 'A new time, place or cancellation shows with the old one crossed out, on Today and This week, until you tap <b>Seen it</b>. The other parents still see it until they tap it too. Drivers, packing and notes stay with the game.', null, 'P'],
+      ['I changed a time by hand', 'Yours stays. Open the event to see what the calendar says, and tap <b>Use the calendar\'s</b> to follow it again.', null, 'P'],
+      ['Not updated since…', 'The link failed or came back empty. Nothing is changed or deleted. Open the calendar in Settings, tap <b>Check now</b>, or <b>Replace link</b> with a new one from the team app.', ['Open Calendars', 'settings', 'cals'], 'P'],
+      ['No longer on the calendar', 'A game was missing two times in a row. It stays until you choose <b>Keep it</b> or <b>Delete it</b>.', null, 'P'],
+      ['The same game twice', 'If two calendars have the same person at the same sport at the same time, it comes in once. If it is only close, the app asks <b>Is this the same game?</b>', null, 'P'],
+      ['A rink came in under another name', 'Settings, <b>Places</b>, tap the new one, then <b>Same place as…</b>. It gets that place\'s drive time.', ['Open Places', 'settings', 'places'], 'P'],
+      ['Are the links safe?', 'A calendar link is like a key: anyone who has it can see those events. It is locked away online, only its name and site show, and no phone can see it again. You can replace or delete it any time.', ['Open Calendars', 'settings', 'cals'], 'P']
+    ]],
     ['private', 'Privacy and problems', [
       ['Who can see our schedule?', 'Only phones that joined with a code from a parent. There are no public pages. Parents see everything. A kid\'s phone gets only the events that include them.'],
       ['What is kept?', 'First names, colours, looks, places, events, notes, drivers and packing. They are kept online and on each connected phone. No photos, no ads, no tracking.'],
-      ['Backup', 'Settings, <b>Backup</b> saves a file with everything in it, and can put it back.', ['Open Backup', 'settings', 'backup'], 'P'],
+      ['Backup', 'Settings, <b>Backup</b> saves a file with everything in it except calendar links, and can put it back.', ['Open Backup', 'settings', 'backup'], 'P'],
       ['Something is wrong', 'Settings, App, <b>Report a problem</b>. Say what happened and what you expected.', ['Open App', 'settings', 'app']]
     ]]
   ];
