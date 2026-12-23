@@ -74,6 +74,17 @@
     mine.forEach(x => { const q = plan(x); if (q.split || !q.a) return; add('back', { [x.key]: { b: { m: c.mem } } }, name(c.mem) + ' drops off ' + say(x) + ' and comes back'); others.forEach(d => { add('home', { [x.key]: { b: { m: d } } }, name(d) + ' drives home from ' + say(x)); add('there', { [x.key]: { a: { m: d }, b: { m: c.mem } } }, name(d) + ' drives to ' + say(x) + ', ' + name(c.mem) + ' drives home'); }); });
     return { list: out, mine };
   }
+  /* who drives, in a few words. bad: somebody still has to. par: a parent is reading */
+  function words(x, par) {
+    const nm = m => (M.get(m) || {}).n || 'Someone', q = plan(x), n = need(x); if (x.x) return null;
+    if (q.a && q.a.n) return { ic: '🏠', t: 'No drive needed' };
+    if (!q.a && !q.b) return n ? (par ? { ic: '⚠️', t: 'Nobody is driving', bad: 1 } : { ic: '🚗', t: 'No driver picked yet' }) : null;
+    const ride = a => (a.r ? 'ride with ' + a.r : nm(a.m));
+    if (!q.split) return { ic: '🚗', t: q.a.r ? 'Getting a ride with ' + q.a.r : nm(q.a.m) + ' drives' };
+    if (q.a && q.b) return { ic: '🚗', t: q.a.m && q.a.m === q.b.m ? nm(q.a.m) + ' drops off and picks up' : 'There: ' + ride(q.a) + '. Home: ' + ride(q.b) };
+    const t = (q.a ? 'There: ' + ride(q.a) : 'Home: ' + ride(q.b)), m = q.a ? 'Nobody is driving home' : 'Nobody is driving there';
+    return n && par ? { ic: '⚠️', t: m + '. ' + t, bad: 1 } : { ic: '🚗', t };   // what is missing comes first, so a long name never hides it
+  }
   const apply = (t, w) => Object.keys(t).forEach(k => set(k, t[k], w));
 
   /* ---------- packing ---------- */
@@ -90,5 +101,5 @@
   const tick = (key, mem, it, on) => M.put('k_' + key, { [mem + '.' + it]: !!on });
   const packed = (x, mem) => { const l = things(x); return [l.filter(i => ticked(x.key, mem, i.id)).length, l.length]; };
 
-  WG.duty = { canDrive, drivers, plan, need, needs, set, every, first, isEvery, span, clashes, clashOf, clashFor, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
+  WG.duty = { words, canDrive, drivers, plan, need, needs, set, every, first, isEvery, span, clashes, clashOf, clashFor, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
 })(typeof window !== 'undefined' ? window : globalThis);

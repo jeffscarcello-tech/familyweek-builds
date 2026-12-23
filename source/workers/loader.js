@@ -2,13 +2,17 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l4';
+const LOADER = 'l5';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
 const BAD_CODES = 10;       // wrong codes allowed per network per hour
 // Set in Cloudflare, never here: SETUP_CODE (first parent phone, works once), ADMIN_PASSWORD (backup install page), SUPPORT_EMAIL,
-// LINK_KEY (locks the saved calendar links; changing it means adding the calendars again)
+// LINK_KEY (locks the saved calendar links; changing it means adding the calendars again),
+// RESEND_API_KEY (sends the emails), MAIL_ONLY_TO (who may get email: addresses with commas, or the word anyone; empty means nobody)
+const MAIL_FROM = "Who's Got Who <whosgotwho@shotpulse.app>";
+/* the app's own schedule code, put in by worker.mjs */
+/*__SHARED__*/
 
 /* ---------- small helpers ---------- */
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -58,6 +62,9 @@ async function ensure(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS strike (k TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS src (id TEXT PRIMARY KEY, enc TEXT NOT NULL, host TEXT NOT NULL, cfg TEXT NOT NULL, ok INTEGER NOT NULL, err TEXT NOT NULL, busy INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS srcev (src TEXT NOT NULL, k TEXT NOT NULL, base TEXT NOT NULL, ev TEXT NOT NULL, miss INTEGER NOT NULL, PRIMARY KEY (src, k))'),
+    db.prepare("CREATE TABLE IF NOT EXISTS mailset (mem TEXT PRIMARY KEY, addr TEXT NOT NULL DEFAULT '', t TEXT NOT NULL DEFAULT '06:30', live INTEGER NOT NULL DEFAULT 0, want TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0, exp INTEGER NOT NULL DEFAULT 0, tok TEXT NOT NULL, site TEXT NOT NULL, u INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0)"),
+    db.prepare('CREATE TABLE IF NOT EXISTS mailed (k TEXT PRIMARY KEY, at INTEGER NOT NULL, st TEXT NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS feed (mem TEXT PRIMARY KEY, h TEXT NOT NULL UNIQUE, made INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)'),
   ]);
   ready = true;
 }
@@ -123,7 +130,7 @@ async function sync(env, me, b) {
     st.push(putField(db, c.id, c.f, c.v, c.u, me.id));
   }
   for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50));
-  for (const m of drop) await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m)]);
+  for (const m of drop) await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m), db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(m), db.prepare('DELETE FROM feed WHERE mem = ?1').bind(m)]);
   const since = Math.max(0, Math.floor(+b.since || 0)), t = await top(db), who = { id: me.id, mem: me.mem, role: me.role };
   const base = { ok: true, me: who, refused, now: Date.now(), support: env.SUPPORT_EMAIL || '' };
   if (since === t) return Object.assign(base, { rows: [], top: t });
@@ -473,6 +480,79 @@ async function calendars(env, op, b, request) {
   } catch (e) { if (e instanceof CalError) return json({ error: e.code, message: SAY[e.code] || SAY.down }, 400); throw e; }
 }
 
+/* ---------- emails ----------
+   Each parent's address is kept here (table mailset), on no phone but their own, and is used only after they typed the code sent to it.
+   Table mailed has one row per parent and plan, taken before sending, so a plan goes out once even if the timer runs twice. */
+/* run fn on the family's records. fn must not wait for anything: the records are shared by everything running here. */
+const withFamily = (rows, fn) => { const W = globalThis.WG; W.m.load(null); W.m.take(out(rows), true); try { return fn(W.write, W); } finally { W.m.load(null); } };
+const mayMail = (env, to) => { const l = String(env.MAIL_ONLY_TO || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean); return l.indexOf('anyone') >= 0 || l.indexOf(to.toLowerCase()) >= 0; };
+/* '' when sent, else why not. idem: the mail service sends one email per idem, however often it is asked */
+async function send(env, to, m, idem, off) {
+  if (!mayMail(env, to)) return 'only'; if (!env.RESEND_API_KEY) return 'setup';
+  try {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000), headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json', 'Idempotency-Key': idem }, body: JSON.stringify({ from: MAIL_FROM, to: [to], subject: m.subject, html: m.html, text: m.text, headers: off ? { 'List-Unsubscribe': '<' + off + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : undefined }) });
+    if (r.ok) return ''; const j = parse(await r.text(), {}); if (r.status === 409 && j.name === 'invalid_idempotent_request') return '';   // it already went out
+    console.error('email', r.status, j.name); return 'service';
+  } catch (e) { console.error('email', e && e.name); return 'service'; }
+}
+const offUrl = s => s.site + '/off/' + s.tok;
+async function mailRun(env) {
+  const db = env.DB; await ensure(db); const sets = (await db.prepare("SELECT * FROM mailset WHERE live = 1 AND addr != ''").all()).results || []; if (!sets.length) return;
+  const now = Date.now(), rows = await everything(db), plans = withFamily(rows, W => sets.map(s => W.due(Object.assign({ off: offUrl(s) }, s), now).map(p => ({ k: p.k, m: p.m() })).filter(p => p.m)));
+  for (let i = 0; i < sets.length; i++) for (const p of plans[i]) {
+    const got = await db.prepare("INSERT INTO mailed (k, at, st) VALUES (?1, ?2, 'sending') ON CONFLICT(k) DO UPDATE SET at = excluded.at, st = 'sending' WHERE mailed.st = 'failed' OR (mailed.st = 'sending' AND mailed.at < ?3) RETURNING k").bind(p.k, now, now - 600000).first(); if (!got) continue;
+    const no = await send(env, sets[i].addr, p.m, 'wgw-' + (await sha(sets[i].site + p.k)).slice(0, 40), offUrl(sets[i]));
+    await db.batch([db.prepare('UPDATE mailed SET st = ?2 WHERE k = ?1').bind(p.k, no ? 'failed' : 'sent'), no ? db.prepare('UPDATE mailset SET bad = ?2 WHERE mem = ?1').bind(sets[i].mem, now) : db.prepare('UPDATE mailset SET last = ?2, bad = 0 WHERE mem = ?1').bind(sets[i].mem, now)]);
+  }
+  await db.prepare('DELETE FROM mailed WHERE at < ?1').bind(now - 40 * 864e5).run();
+}
+/* what a parent can do with their own emails and their own calendar link */
+const NOMAIL = { only: 'This is the test site. It only emails its owner.', setup: 'Emails are not set up on this site yet.', service: 'The email could not be sent. Try again in a few minutes.' };
+async function mine(env, me, op, b, request) {
+  const db = env.DB, site = new URL(request.url).origin, no = (error, message, st) => json({ error, message }, st || 400), get = () => db.prepare('SELECT * FROM mailset WHERE mem = ?1').bind(me.mem).first();
+  const state = async () => { const s = await get(), f = await db.prepare('SELECT made, used FROM feed WHERE mem = ?1').bind(me.mem).first(); return json({ ok: true, addr: s ? s.addr : '', t: s ? s.t : '06:30', on: !!(s && s.live), last: s ? s.last : 0, bad: s ? s.bad : 0, feed: f ? { made: f.made, used: f.used } : null }); };
+  if (op === 'mail-get') return state();
+  if (op === 'mail-code' || op === 'mail-now') { const s = await strikes(db, request, 'mail'); if (s.n >= 12) return no('locked', 'That is a lot of emails. Try again in an hour.', 429); await s.add(); }
+  if (op === 'mail-code') {
+    const to = String(b.addr || '').trim(); if (to.length > 120 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/.test(to)) return no('addr', 'That does not look like an email address.');
+    const c = rand(6, '0123456789'), h = await sha('mail:' + me.mem + ':' + c), why = await send(env, to, withFamily([], W => W.code(c)), 'wgw-code-' + rand(24)); if (why) return no(why, NOMAIL[why]);
+    await db.prepare('INSERT INTO mailset (mem, want, code, tries, exp, tok, site) VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6) ON CONFLICT(mem) DO UPDATE SET want = excluded.want, code = excluded.code, tries = 0, exp = excluded.exp').bind(me.mem, to, h, Date.now() + 900000, rand(32), site).run(); return json({ ok: true });
+  }
+  if (op === 'mail-ok') {
+    /* a try is counted before it is checked, so guesses sent all at once do not get extra tries */
+    const s = await db.prepare("UPDATE mailset SET tries = tries + 1 WHERE mem = ?1 AND code != '' AND tries < 5 AND exp > ?2 RETURNING code, want, addr").bind(me.mem, Date.now()).first(); if (!s) return no('code', 'That code has run out. Ask for a new one.');
+    if (!same(s.code, await sha('mail:' + me.mem + ':' + String(b.code || '').replace(/\D/g, '')))) return no('code', 'That code is not right. Check the newest email.');
+    await db.prepare("UPDATE mailset SET addr = want, want = '', code = '', live = 1, site = ?2, u = ?3, bad = 0 WHERE mem = ?1").bind(me.mem, site, Date.now()).run(); return state();
+  }
+  if (op === 'mail-set') {
+    const s = await get(); if (!s || !s.addr) return no('addr', 'Add your email address first.'); const t = /^(0[5-9]|1[01]):(00|15|30|45)$/.test(b.t || '') ? b.t : s.t, on = b.on === undefined ? s.live : b.on ? 1 : 0;
+    await db.prepare('UPDATE mailset SET t = ?2, live = ?3, site = ?4, u = ?5 WHERE mem = ?1').bind(me.mem, t, on, site, t !== s.t || on !== s.live ? Date.now() : s.u).run(); return state();
+  }
+  if (op === 'mail-del') { await db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(me.mem).run(); return state(); }
+  if (op === 'mail-now') {
+    const s = await get(); if (!s || !s.addr) return no('addr', 'Add your email address first.'); const m = withFamily(await everything(db), W => W.next(me.mem, offUrl(s))); if (!m) return no('none', 'Nothing is on in the next 14 days, so there is nothing to send.');
+    const why = await send(env, s.addr, m, 'wgw-now-' + rand(24), offUrl(s)); if (why) return no(why, NOMAIL[why]); return json({ ok: true });
+  }
+  if (op === 'feed-make') { const tok = rand(40); await db.prepare('INSERT INTO feed (mem, h, made) VALUES (?1, ?2, ?3) ON CONFLICT(mem) DO UPDATE SET h = excluded.h, made = excluded.made, used = 0').bind(me.mem, await sha('feed:' + tok), Date.now()).run(); return json({ ok: true, url: site + '/cal/' + tok + '.ics' }); }
+  if (op === 'feed-del') { await db.prepare('DELETE FROM feed WHERE mem = ?1').bind(me.mem).run(); return state(); }
+  return no('unknown', 'Something went wrong. Try again.', 404);
+}
+/* a parent's calendar link. A cancelled one and one that never was look the same. */
+async function feed(env, tok) {
+  const db = env.DB, none = () => new Response('This calendar link does not work any more.', { status: 404, headers: Object.assign({}, SAFE, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }) }); await ensure(db);
+  const f = await db.prepare('SELECT mem, used FROM feed WHERE h = ?1').bind(await sha('feed:' + tok)).first(); if (!f) return none();
+  const text = withFamily(await everything(db), (W, G) => { const m = G.m.get(f.mem); return m && m.role === 'parent' ? W.ics() : null; }); if (!text) return none();
+  if (Date.now() - f.used > 600000) await db.prepare('UPDATE feed SET used = ?2 WHERE mem = ?1').bind(f.mem, Date.now()).run();
+  return new Response(text, { headers: Object.assign({}, SAFE, { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': 'inline; filename="whos-got-who.ics"' }) });
+}
+/* the "Turn these emails off" link. Opening it changes nothing (mail apps open links by themselves); the button does. */
+async function offPage(request, env, tok) {
+  const db = env.DB, say = (h, t, st) => new Response(`<!doctype html><html lang="en"><meta name=viewport content="width=device-width,initial-scale=1"><title>Who's Got Who</title><body style="${PLAIN}"><h2>${h}</h2>${t}`, { status: st || 200, headers: Object.assign({}, SAFE, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }) }); await ensure(db);
+  const s = await db.prepare('SELECT mem, live FROM mailset WHERE tok = ?1').bind(tok).first(); if (!s) return say('This link does not work any more', '<p>You can turn emails on and off in the app: Settings, Emails and my calendar.</p>', 404);
+  if (request.method === 'POST') await db.prepare('UPDATE mailset SET live = 0, u = ?2 WHERE mem = ?1').bind(s.mem, Date.now()).run();
+  return request.method === 'POST' || !s.live ? say('Your emails are off', '<p>To turn them on again, open the app: Settings, Emails and my calendar.</p>') : say('Turn your emails off?', '<p>The morning plan and the Sunday week ahead stop. Nothing changes for anyone else.</p><form method="post"><button style="font-size:18px;min-height:52px;width:100%;border:0;border-radius:14px;background:#a8400c;color:#fff;font-weight:bold">Turn them off</button></form>');
+}
+
 /* ---------- API ---------- */
 const phones = async (db, me) => ((await db.prepare('SELECT id, mem, dev, created, seen FROM phone WHERE gone = 0 ORDER BY created').all()).results || []).map(p => Object.assign(p, { me: p.id === me.id }));
 async function api(request, env, op) {
@@ -486,6 +566,7 @@ async function api(request, env, op) {
     if (op === 'leave') { await db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(me.id).run(); return json({ ok: true }); }
     if (me.role !== 'parent') return json({ error: 'parents', message: 'Only a parent can do that.' }, 403);
     if (op.startsWith('cal-')) return await calendars(env, op, b, request);
+    if (/^(mail|feed)-/.test(op)) return await mine(env, me, op, b, request);
     if (op === 'phones') return json({ ok: true, phones: await phones(db, me) });
     if (op === 'invite') {
       const mem = String(b.mem || ''), m = await db.prepare("SELECT (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = 'n') AS n, (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = '_del' AND v = 'true') AS d").bind(mem).first();
@@ -541,10 +622,13 @@ async function adminInstall(request, env) {
 }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(checkAll(env)); },   // every 30 minutes
+  /* every 15 minutes: the calendars at :15 and :45, then any email that is due. Trouble with one never stops the other. */
+  async scheduled(event, env, ctx) { const q = event && event.scheduledTime ? Math.floor(new Date(event.scheduledTime).getUTCMinutes() / 15) : 1; ctx.waitUntil((async () => { if (q % 2) await checkAll(env).catch(e => console.error('calendars', e && e.message)); await mailRun(env).catch(e => console.error('emails', e && e.message)); })()); },
   async fetch(request, env) {
     const p = new URL(request.url).pathname;
     if (p.startsWith('/api/') && p !== '/api/health') return api(request, env, p.slice(5));
+    let m; if ((m = /^\/cal\/([A-Za-z0-9]{40})\.ics$/.exec(p)) && /^(GET|HEAD)$/.test(request.method)) return feed(env, m[1]);
+    if ((m = /^\/off\/([A-Za-z0-9]{32})$/.exec(p))) return offPage(request, env, m[1]);
     if (p === '/robots.txt') return res('User-agent: *\nDisallow: /\n', 'text/plain');
     if (p === '/admin') return request.method === 'POST' ? adminInstall(request, env) : res(ADMIN_PAGE, 'text/html; charset=utf-8');
     const app = await loadApp(env.DB);

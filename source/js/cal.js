@@ -8,23 +8,11 @@
   const LEAGUE = [['hwm', 'Hockey Winnipeg A, male'], ['hwf', 'Hockey Winnipeg A, female'], ['aa', 'Winnipeg AA']], LATE = 6 * 3600000;
   const me = () => A().st().me.mem, par = () => A().parent(), say = r => r.message || 'Something went wrong. Try again.', OFF = 'That needs a connection. Try again.';
   const cals = () => M.all('c').filter(c => c.v).sort((a, b) => a.v.n.localeCompare(b.v.n)), calOf = f => { const c = f && M.get('c_' + f.src); return c && c.v ? c.v : null; };
-  const fOf = x => { const f = M.get('f_' + x.ev.slice(2)); return f && f.v && !x.rep ? f.v : null; };
 
   /* ---------- what changed ---------- */
-  const whenT = (w, ref) => (ref && ref.d === w.d ? '' : T.short(w.d) + (w.all && !w.end ? ', ' : w.all ? '' : ', ')) + (w.tbd ? 'time TBD' : w.all ? (w.end ? ' to ' + T.short(w.end) : 'all day') : T.clock(w.s));
-  const placeT = id => { const p = id && M.get(id); return p ? p.n : 'no place'; };
-  /* [[old, new]] this parent has not seen yet. Two moves in a row show as one. */
-  function changes(x) {
-    const f = fOf(x), out = []; if (!f || !par()) return out; const seen = (M.get('z_' + x.ev.slice(2)) || {})[me()] || 0, done = {};
-    (f.chg || []).filter(c => c.a > seen).forEach(c => {
-      if (done[c.f]) return; done[c.f] = 1; if (c.f === 'new') return out.push(['', 'New on the calendar']);
-      if (c.f === 'x') return !!c.o !== !!f.x && out.push(['', f.x ? 'Cancelled on the calendar' : 'Back on']);
-      if (c.f === 'w' && f.w && !U.same(c.o, f.w)) out.push([whenT(c.o, f.w), whenT(f.w, c.o)]); if (c.f === 'p' && M.place(c.o) !== M.place(f.p)) out.push([placeT(c.o), placeT(f.p)]);
-    });
-    return out;
-  }
+  const { fOf, whenT, placeT } = WG.chg, changes = x => (par() ? WG.chg.changes(x, me()) : []);
   const seen = x => { const f = fOf(x), l = f && f.chg && f.chg[f.chg.length - 1]; if (l) M.put('z_' + x.ev.slice(2), { [me()]: l.a }); };
-  const goneOf = x => { const f = fOf(x); return !!(par() && f && f.gone && calOf(f) && !((M.get('z_' + x.ev.slice(2)) || {}).keep >= f.gone)); };
+  const goneOf = x => !!par() && WG.chg.gone(x);
   const twinOf = x => { const f = fOf(x), y = par() && f && f.like && calOf(f) && !(M.get('z_' + x.ev.slice(2)) || {}).no && M.get(f.like); const t = y && !y.rep && M.find(f.like.slice(2)); return t && !M.over(t) ? t : null; };
   /* every coming event with something to tell or to ask */
   const news = () => (par() ? M.cache('cal' + T.today() + me(), () => M.all('f').filter(f => f.v && (f.v.gone || f.v.like || (f.v.chg || []).length)).map(f => M.find(f.id.slice(2))).filter(x => x && (changes(x).length || goneOf(x) || twinOf(x))).sort((a, b) => (a.d + (a.s || '') < b.d + (b.s || '') ? -1 : 1))).filter(x => !M.over(x)) : []);

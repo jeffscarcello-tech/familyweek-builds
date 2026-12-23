@@ -50,10 +50,19 @@
       ['A rink came in under another name', 'Settings, <b>Places</b>, tap the new one, then <b>Same place as…</b>. It gets that place\'s drive time.', ['Open Places', 'settings', 'places'], 'P'],
       ['Are the links safe?', 'A calendar link is like a key: anyone who has it can see those events. It is locked away online, only its name and site show, and no phone can see it again. You can replace or delete it any time.', ['Open Calendars', 'settings', 'cals'], 'P']
     ]],
+    ['mail', 'Emails and my calendar', [
+      ['Get the plan by email', 'Settings, <b>Emails and my calendar</b>, <b>Set up my emails</b>. Type your address, then the code we send you. Each parent does this on their own phone.', ['Open Emails', 'settings', 'mail'], 'P'],
+      ['When do the emails come?', 'The morning plan comes at the time you pick, only on days with something on. The week ahead comes on Sundays at 7:00 pm. Each one can be up to 15 min late.', ['Open Emails', 'settings', 'mail'], 'P'],
+      ['Why did a plan come the night before?', 'Someone leaves before your morning email, so that plan comes at 8:00 pm the evening before instead. You do not get it twice. Later changes are in the app.', null, 'P'],
+      ['No email came', 'Look in spam first. Then tap <b>Send one now</b>. Days with nothing on get no email.', ['Open Emails', 'settings', 'mail'], 'P'],
+      ['What is in an email?', 'First names, times, places, drivers, clashes and changes. Never notes or packing. Do not forward it: it says where the kids will be.', null, 'P'],
+      ['See it in my phone\'s calendar', 'Settings, <b>Emails and my calendar</b>, <b>Make my link</b>, then <b>Add to iPhone Calendar</b>. The link is shown once. Calendars can be hours late, so on game day look in this app.', ['Open Emails', 'settings', 'mail'], 'P'],
+      ['Someone else has my calendar link', 'Anyone with the link can see where the kids will be. Tap <b>Replace link</b> or <b>Cancel link</b> and the old one stops at once. A calendar that already copied the events may keep them for a while. Removing a phone does not stop its link, so do both.', ['Open Emails', 'settings', 'mail'], 'P']
+    ]],
     ['private', 'Privacy and problems', [
-      ['Who can see our schedule?', 'Only phones that joined with a code from a parent. There are no public pages. Parents see everything. A kid\'s phone gets only the events that include them.'],
-      ['What is kept?', 'First names, colours, looks, places, events, notes, drivers and packing. They are kept online and on each connected phone. No photos, no ads, no tracking.'],
-      ['Backup', 'Settings, <b>Backup</b> saves a file with everything in it except calendar links, and can put it back.', ['Open Backup', 'settings', 'backup'], 'P'],
+      ['Who can see our schedule?', 'Only phones that joined with a code from a parent. There are no public pages. A parent can also make a private calendar link, and anyone who has that link can see the events. Parents see everything. A kid\'s phone gets only the events that include them.'],
+      ['What is kept?', 'First names, colours, looks, places, events, notes, drivers and packing. They are kept online and on each connected phone. A parent\'s email address is kept online only, and emails go out through a mail service called Resend. No photos, no ads, no tracking.'],
+      ['Backup', 'Settings, <b>Backup</b> saves a file with everything in it except calendar links and email addresses, and can put it back.', ['Open Backup', 'settings', 'backup'], 'P'],
       ['Something is wrong', 'Settings, App, <b>Report a problem</b>. Say what happened and what you expected.', ['Open App', 'settings', 'app']]
     ]]
   ];

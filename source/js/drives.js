@@ -3,17 +3,7 @@
   const WG = window.WG, M = WG.m, T = WG.t, U = WG.u, D = WG.duty, esc = U.esc, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = () => WG.app;
   const me = () => A().st().me.mem, nm = m => (M.get(m) || {}).n || 'Someone', AHEAD = 14, gone = () => { A().closeSheet(); A().toast('That event was deleted on another phone'); A().render(); };
   const one = a => (a.m ? nm(a.m) : a.r);
-  /* who drives, in a few words. bad: somebody still has to */
-  function line(x) {
-    const q = D.plan(x), n = D.need(x), par = A().parent(); if (x.x) return null;
-    if (q.a && q.a.n) return { ic: '🏠', t: 'No drive needed' };
-    if (!q.a && !q.b) return n ? (par ? { ic: '⚠️', t: 'Nobody is driving', bad: 1 } : { ic: '🚗', t: 'No driver picked yet' }) : null;
-    const ride = a => (a.r ? 'ride with ' + a.r : nm(a.m));
-    if (!q.split) return { ic: '🚗', t: q.a.r ? 'Getting a ride with ' + q.a.r : nm(q.a.m) + ' drives' };
-    if (q.a && q.b) return { ic: '🚗', t: q.a.m && q.a.m === q.b.m ? nm(q.a.m) + ' drops off and picks up' : 'There: ' + ride(q.a) + '. Home: ' + ride(q.b) };
-    const t = (q.a ? 'There: ' + ride(q.a) : 'Home: ' + ride(q.b)), m = q.a ? 'Nobody is driving home' : 'Nobody is driving there';
-    return n && par ? { ic: '⚠️', t: m + '. ' + t, bad: 1 } : { ic: '🚗', t };   // what is missing comes first, so a long name never hides it
-  }
+  const line = x => D.words(x, A().parent());   // who drives, in a few words
   const lineHtml = x => { const l = line(x), c = A().parent() ? D.clashOf(x) : []; return (l ? '<small class="dr' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + '</small>' : '') + (c.length ? '<small class="dr bad">⚠️ ' + esc(c.map(k => (k.drive ? nm(k.mem) + ' can\'t do both drives' : nm(k.mem) + ' is in two places')).filter((t, i, a) => a.indexOf(t) === i).join('. ')) + '</small>' : ''); };
   /* the strip on Today and This week */
   function strip(from, to) {

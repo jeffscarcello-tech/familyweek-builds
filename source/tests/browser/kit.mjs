@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch (e) { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 export const chromium = pw.chromium;
-export { startSite, installBuild, fakeWeb, ics } from '../harness.mjs';
+export { startSite, installBuild, fakeWeb, fakeMail, ics } from '../harness.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const DIST = process.env.WG_OUT || path.join(here, '..', '..', '..', 'dist'), SHOTS = process.env.SHOTS || path.join(here, '..', 'shots'); fs.mkdirSync(SHOTS, { recursive: true });
 export function counter() { const s = { n: 0, fails: 0 }; s.log = (ok, name, x) => { s.n++; if (!ok) { s.fails++; console.log('FAIL ' + name + (x === undefined || x === '' ? '' : '\n     ' + (typeof x === 'string' ? x : JSON.stringify(x)))); } else if (!s.quiet) console.log('ok   ' + name); }; s.end = () => { console.log('\n' + (s.n - s.fails) + ' of ' + s.n + ' passed'); return s.fails ? 1 : 0; }; return s; }

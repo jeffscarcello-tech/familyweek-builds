@@ -2,7 +2,7 @@
 // Test harness: runs the REAL loader.js and updater.js against node:sqlite standing in for D1.
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url'; import { workerCode } from '../worker.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const wdir = path.join(here, '..', 'workers');
 export function makeD1() {
@@ -15,7 +15,7 @@ export function makeD1() {
     _run() { db.prepare(sql).run(...args); } }; return o; };
   return { prepare: stmt, batch: async list => { for (const s of list) s._run(); return []; }, _db: db };
 }
-export async function load(name) { const src = fs.readFileSync(path.join(wdir, name), 'utf8'); const tmp = path.join(here, '.tmp-' + name.replace('.js', '') + '-' + Math.random().toString(36).slice(2) + '.mjs'); fs.writeFileSync(tmp, src); const m = await import(tmp); fs.unlinkSync(tmp); return m.default; }
+export async function load(name) { const src = name === 'loader.js' ? workerCode() : fs.readFileSync(path.join(wdir, name), 'utf8'); const tmp = path.join(here, '.tmp-' + name.replace('.js', '') + '-' + Math.random().toString(36).slice(2) + '.mjs'); fs.writeFileSync(tmp, src); const m = await import(tmp); fs.unlinkSync(tmp); return m.default; }
 /* fake GitHub for the updater: serves files from a directory map */
 export function fakeGithub(files) {
   const real = globalThis.fetch;
@@ -33,6 +33,8 @@ export function fakeWeb(pages) {
   globalThis.fetch = async (u, o) => { const s = String(u && u.url || u); if (/^http:\/\/localhost/.test(s)) return real(u, o); web.asked.push(s); let p = web.pages[s]; if (p === undefined) p = web.pages[s.split('?')[0]]; if (typeof p === 'function') p = p(s); if (p instanceof Response) return p; if (p === 'dead') throw new TypeError('connect failed at ' + s); return typeof p === 'number' ? new Response('', { status: p }) : p == null ? new Response('no', { status: 404 }) : new Response(p); };
   return web;
 }
+/* a made-up mail service: keeps every email instead of sending it. Turn it on after fakeWeb. */
+export function fakeMail() { const inner = globalThis.fetch, box = []; box.down = false; globalThis.fetch = async (u, o) => { if (String(u) !== 'https://api.resend.com/emails') return inner(u, o); if (box.down) return new Response('{}', { status: 500 }); box.push(JSON.parse(o.body)); return new Response('{"id":"1"}'); }; box.code = to => /\b\d{6}\b/.exec(box.filter(m => m.to[0] === to).pop().text)[0]; return box; }
 /* a calendar file. Each event: {id, t, s: '20270112T180000' or '20270112', e, loc, tz, raw: [more lines]} */
 export const ics = l => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTIMEZONE', 'TZID:America/Winnipeg', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'END:STANDARD', 'END:VTIMEZONE'].concat(...l.map(x => { const at = (k, v) => (v.length === 8 ? k + ';VALUE=DATE:' + v : /Z$/.test(v) ? k + ':' + v : k + ';TZID=' + (x.tz || 'America/Winnipeg') + ':' + v); return ['BEGIN:VEVENT', 'UID:' + x.id, at('DTSTART', x.s)].concat(x.e ? at('DTEND', x.e) : [], 'SUMMARY:' + (x.t || 'Game vs Comets'), x.loc ? 'LOCATION:' + x.loc.replace(/,/g, '\\,') : [], x.raw || [], 'BEGIN:VALARM', 'DESCRIPTION:not the title', 'SUMMARY:alarm', 'END:VALARM', 'END:VEVENT'); }), 'END:VCALENDAR').join('\r\n');
 export async function startSite(opts = {}) {
