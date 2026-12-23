@@ -83,7 +83,7 @@ CrankPulse, Scarce and the report Workers are only read. Nothing of theirs chang
 - If a parent changed an imported time by hand, theirs stays and the difference is shown.
 - The same game from two sources is offered as one.
 - Checked every 30 minutes. Google and team apps can be hours late themselves, and the app says so.
-- League pages: the two hockey sites the reports already read. **The Hockey Winnipeg table could not be confirmed during planning, so it is tested first in stage 3.**
+- League pages: the two hockey sites the reports already read. Both were confirmed readable in stage 3.
 
 ### Changes
 - A new time, place or cancellation is highlighted with the old value crossed out, until that parent taps Seen it.

@@ -5,6 +5,8 @@
 - `server.test.mjs`: the real Worker code: codes, keys, syncing, what a kid may see, updater.
 - `model.test.mjs`: times, repeats, TBD, tournaments, leave times, a repeat across a clock change (pretend rule).
 - `duty.test.mjs`: who drives, busy times, clashes, suggestions, packing, and that moving or splitting an event keeps them.
+- `cal.test.mjs`: calendar files, league pages, moved, cancelled and missing games, dead links, new IDs, doubles, hand changes, and that a link never leaves the server. The outside web is made up.
+- `browser/cal.test.mjs`: the same on the screens, with two parents and a kid.
 - `browser/drives.test.mjs`: the same on the screens, on a packed Saturday of 8 events.
 - `browser/app.test.mjs`: every feature by tapping, including adding an event quickly.
 - `browser/buttons.test.mjs`: the remaining buttons, and a check that every button in the code is tapped by a test.
