@@ -7,6 +7,8 @@
 - `duty.test.mjs`: who drives, busy times, clashes, suggestions, packing, and that moving or splitting an event keeps them.
 - `cal.test.mjs`: calendar files, league pages, moved, cancelled and missing games, dead links, new IDs, doubles, hand changes, and that a link never leaves the server. The outside web is made up.
 - `browser/cal.test.mjs`: the same on the screens, with two parents and a kid.
+- `mail.test.mjs`: address codes, morning, night-before and Sunday emails, once only, mail trouble, turning off, the calendar file and cancelled links. The mail service is made up: no test can send a real email.
+- `browser/mail.test.mjs`: the same on the screens.
 - `browser/drives.test.mjs`: the same on the screens, on a packed Saturday of 8 events.
 - `browser/app.test.mjs`: every feature by tapping, including adding an event quickly.
 - `browser/buttons.test.mjs`: the remaining buttons, and a check that every button in the code is tapped by a test.
