@@ -1,11 +1,11 @@
 # Who's Got Who: status
 
-Last updated December 23, 2026.
+Last updated December 24, 2026.
 
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec23-t5` (0.4 test), Worker `l5` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t6` (0.5 test), Worker `l6` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
 | Live site | none yet | | needs Jeff's yes |
 
@@ -14,9 +14,12 @@ Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t6` or later, Worker `l6`, updater `u2`.
+App `dec..-t7` or later, Worker `l7`, updater `u2`.
 
 ## Done
+**`dec24-t6`, from Jeff's first use:** the daily email can come the evening before (5:00 to 10:00 pm, starts at 9:00 pm) or that morning; the join page speaks of a computer on a computer and says where the code comes from. Jeff's own confirmation and test emails arrived. 4,297 local checks, including updating from the real `dec23-t5`.
+Not tested: a real 9:00 pm email, a real iPhone.
+
 **Stage 4, `dec23-t5`:** morning plan at each parent's time, the night before when someone leaves early, Sunday week ahead, and a private calendar link per parent. Addresses are confirmed with a code. Plan and decisions: `source/docs/PLAN-stage4.md`.
 Tested: 4,172 local checks with a made-up mail service, including updating from the real `dec23-t4`. On the real site: versions, the join screen, and that strangers and made-up links are refused.
 Not tested: a real email arriving (inbox or spam), the iPhone's Subscribe screen, Google Calendar, a real iPhone.
@@ -33,7 +36,7 @@ Tested: 2,712 local checks, including updating from the real stage 1 build, then
 Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, VoiceOver itself, the email opened by Report a problem.
 
 ## Waiting on Jeff
-- Try stage 4: Settings, Emails and my calendar. Did the code land in the inbox or in spam?
+- Pick Evening before in Settings, Emails and my calendar, and check that the 9:00 pm email comes. Try the calendar link.
 - After a few days of use: say yes to a live site.
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
