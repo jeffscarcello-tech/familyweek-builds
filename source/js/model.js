@@ -10,10 +10,20 @@
   let base = {}, pend = {}, skew = 0, memo = {};
   const bump = () => { memo = {}; };
   const cur = (id, f) => { const b = base[id] && base[id][f], p = pend[id + '|' + f]; return p && (!b || p[1] >= b[1]) ? p : b; };
+  /* One damaged value (an odd backup file) must never stop the app from opening, so every field is checked as it is read.
+     A value that makes no sense counts as not filled in. */
+  const isO = v => !!v && typeof v === 'object' && !Array.isArray(v), text = v => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined), list = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : undefined);
+  const mins = v => (typeof v === 'number' && v >= 0 && v <= 1440 ? v : undefined), lean = o => { Object.keys(o).forEach(k => { if (o[k] === undefined) delete o[k]; }); return o; }, day = d => (typeof d === 'string' && T.ok(d) ? d : undefined), hm = t => (typeof t === 'string' && T.okT(t) ? t : undefined);
+  const when = v => { if (!isO(v) || !day(v.d)) return undefined; const s = hm(v.s); return lean(Object.assign({}, v, { s, e: hm(v.e), end: day(v.end), tbd: v.tbd || (!v.all && !s) || undefined })); };
+  const rep = v => { if (!isO(v) || !isO(v.days)) return undefined; const days = {}; Object.keys(v.days).forEach(l => { const n = v.days[l]; if (/^[a-z]$/.test(l) && Number.isInteger(n) && n >= 0 && n <= 6) days[l] = n; }); return Object.keys(days).length ? lean(Object.assign({}, v, { days, until: day(v.until), one: day(v.one) })) : undefined; };
+  const drv = v => (isO(v) ? v : undefined), whole = v => (isO(v) ? lean(Object.keys(v).reduce((o, k) => { o[k] = mins(v[k]); return o; }, {})) : undefined);
+  const FIT = { m: { n: text, role: text, look: drv, sports: list }, p: { n: text, a: text, as: text, m: mins }, e: { t: text, sp: text, kd: text, p: text, root: text, who: list, early: mins, when, rep }, o: { t: text, sp: text, kd: text, p: text, early: mins, when },
+    n: { t: text }, s: { early: whole }, d: { a: drv, b: drv, all: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], drv(q[2]) || null, drv(q[3]) || null]) : undefined) }, i: { t: text, sp: text, k: text } };
+  const fit = (id, f, v) => { const c = v != null && FIT[id[0]] && FIT[id[0]][f]; return c ? c(v) : v; };
   function get(id) {
     if (memo[id] !== undefined) return memo[id];
     const o = { id }; let any = false; const fs = new Set(Object.keys(base[id] || {})); Object.keys(pend).forEach(k => { const i = k.indexOf('|'); if (k.slice(0, i) === id) fs.add(k.slice(i + 1)); });
-    fs.forEach(f => { const c = cur(id, f); if (c) { o[f] = c[0]; any = true; } });
+    fs.forEach(f => { const c = cur(id, f); if (c) { any = true; const v = fit(id, f, c[0]); if (v !== undefined) o[f] = v; } });
     return (memo[id] = any && !o._del ? o : null);
   }
   function ids(kind) { const k = '#' + kind; if (memo[k]) return memo[k]; const s = new Set(); Object.keys(base).forEach(i => i[0] === kind && s.add(i)); Object.keys(pend).forEach(i => i[0] === kind && s.add(i.slice(0, i.indexOf('|')))); return (memo[k] = [...s]); }

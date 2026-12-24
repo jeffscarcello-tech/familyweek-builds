@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l7';
+const LOADER = 'l8';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -653,7 +653,7 @@ async function faces(request, env, me, op, b) {
 const dropFaces = (db, phone) => [db.prepare('DELETE FROM face WHERE id IN (SELECT face FROM facephone WHERE phone = ?1)').bind(phone), db.prepare('DELETE FROM facephone WHERE face NOT IN (SELECT id FROM face)')];
 
 /* ---------- API ---------- */
-const phones = async (db, me) => ((await db.prepare('SELECT id, mem, dev, created, seen FROM phone WHERE gone = 0 ORDER BY created').all()).results || []).map(p => Object.assign(p, { me: p.id === me.id }));
+const phones = async (db, me) => ((await db.prepare('SELECT id, mem, dev, created, seen, EXISTS (SELECT 1 FROM feed WHERE feed.mem = phone.mem) AS link FROM phone WHERE gone = 0 ORDER BY created').all()).results || []).map(p => Object.assign(p, { me: p.id === me.id, link: !!p.link }));
 async function api(request, env, op) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   const db = env.DB; await ensure(db);
@@ -677,7 +677,8 @@ async function api(request, env, op) {
       await db.prepare('INSERT INTO invite (code, mem, exp) VALUES (?1, ?2, ?3)').bind(await sha('inv:' + code), mem, exp).run();
       return json({ ok: true, code, exp });
     }
-    if (op === 'remove-phone') { const id = String(b.id || ''); await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(id)].concat(dropFaces(db, id))); return json({ ok: true, phones: await phones(db, me) }); }
+    if (op === 'remove-phone') { const id = String(b.id || ''); /* a lost phone: codes made on it stop too, and its owner's calendar link if asked */
+      await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(id), db.prepare('DELETE FROM invite WHERE used = 0')].concat(b.link === true ? [db.prepare('DELETE FROM feed WHERE mem = (SELECT mem FROM phone WHERE id = ?1)').bind(id)] : [], dropFaces(db, id))); return json({ ok: true, phones: await phones(db, me) }); }
     return json({ error: 'unknown' }, 404);
   } catch (e) {
     const big = e && e.message === 'too_big';

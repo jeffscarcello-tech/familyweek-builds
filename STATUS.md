@@ -5,23 +5,25 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t10` (1.1), Worker `l7` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t11` (1.2), Worker `l7` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t10` (1.1, same file as the test site), Worker `l7` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec24-t10` (1.1), Worker `l7` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t11` or later, Worker `l8`, updater `u2`.
+App `dec..-t12` or later, Worker `l8`, updater `u2`.
 
 ## Done
+**`dec24-t11`, version 1.2, needs Worker `l8`:** privacy check. Removing a lost phone also stops unused join codes and can cancel that person's calendar link. One damaged value in a record no longer stops the app from opening (every field is checked in `js/model.js`, `FIT`). Hostile text tested on every screen, in emails and calendars. 4,660 local checks.
+
 **`dec24-t10`, version 1.1:** the first steps no longer vanish with the first event. "Finish setting up" stays on Today (calendars, phones, daily email) until done or hidden, ticks itself off, and can be brought back in Help. Newly joined parents only. Help on moving a backup. The Add to Home Screen steps mention the ••• button. 4,627 local checks.
 
 **`dec24-t9`, version 1.0:** the test site says it is the test site (first page, Today, This week, Drives, version line, problem reports). The live site never does. Same file for both; the address decides.
 
-**Live site made December 24, 2026** after Jeff's yes (Jeff looked himself that the names were free). Database `whosgotwho` (`acf61d4d-1853-4472-989f-961e65e98379`, empty), Worker `whosgotwho` byte-identical to the test one, address `whosgotwho.shotpulse.app`, workers.dev off, timer `*/15 * * * *`, secrets `SETUP_CODE`, `LINK_KEY`, `RESEND_API_KEY` ("whosgotwho live (send only)"), `SUPPORT_EMAIL`, `MAIL_ONLY_TO` = `anyone`; no `ADMIN_PASSWORD`. Updater `u2` with `TEST_DB` and `LIVE_DB`. Checked: health, first page at 390 and 1280, strangers and wrong codes refused, the test site still fine. Not checked: joining, email and Face ID on the live site; a before and after list of the other apps' addresses.
+**Live site made December 24, 2026** after Jeff's yes (Jeff checked that the names were free). Database `whosgotwho` (`acf61d4d-1853-4472-989f-961e65e98379`, empty), Worker `whosgotwho` byte-identical to the test one, address `whosgotwho.shotpulse.app`, workers.dev off, timer `*/15 * * * *`, secrets `SETUP_CODE`, `LINK_KEY`, `RESEND_API_KEY` ("whosgotwho live (send only)"), `SUPPORT_EMAIL`, `MAIL_ONLY_TO` = `anyone`; no `ADMIN_PASSWORD`. Updater `u2` with `TEST_DB` and `LIVE_DB`. Checked: health, first page at 390 and 1280, strangers and wrong codes refused, the test site still fine. Not checked: joining, email and Face ID on the live site; a before and after list of the other apps' addresses.
 **Live releases:** push the tested files to `live/` only after Jeff's yes in the chat.
 
 **`dec24-t8`, moving to a new site:** Restore now joins you to yourself. On a new site the person who joined first has a new id; a backup from the old site used to add them a second time and leave their drives behind. 4,432 local checks.
@@ -54,7 +56,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
 ## To ask for later
-- Nothing.
+- Putting `dec24-t11` (1.2) and Worker `l8` on the live site.
 
 ## Know this
 - The "Weekly app health check" (Mondays 6:36 am) covers the live site, the test site and the updater since December 24, 2026.

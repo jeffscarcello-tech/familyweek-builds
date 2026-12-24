@@ -67,7 +67,7 @@
       ['Connect without a code', 'Settings, <b>Face ID</b> (or Touch ID, Windows Hello, fingerprint), <b>Turn on for this device</b>. Next time, tap <b>Use Face ID</b> on the first page. Turn it on only on a device that is yours.', ['Open it', 'settings', 'face']],
       ['Does the app see my face?', 'No. Your device does the check and only tells the app it is you.', null],
       ['It is not there, or does not work', 'An iPhone needs iCloud Keychain or another password app switched on. A code from a parent always works.', null],
-      ['A phone is lost', 'On another parent\'s phone: Settings, <b>Phones</b>, tap the lost phone, <b>Remove</b>. It stops getting the schedule, and Face ID set up or used on it stops working too.', ['Open Phones', 'settings', 'phones'], 'P']
+      ['A phone is lost', 'On another parent\'s phone: Settings, <b>Phones</b>, tap the lost phone, <b>Remove</b>. It stops getting the schedule, and Face ID set up or used on it stops working too. So do join codes nobody has used yet. If that person has a private calendar link, choose <b>Cancel it too</b>. Without a signal the phone keeps the last copy it had, so also lock or erase it with Apple\'s Find My.', ['Open Phones', 'settings', 'phones'], 'P']
     ]],
     ['private', 'Privacy and problems', [
       ['Who can see our schedule?', 'Only phones that joined with a code from a parent, or came back with Face ID, a fingerprint or Windows Hello. There are no public pages. A parent can also make a private calendar link, and anyone who has that link can see the events. Parents see everything. A kid\'s phone gets only the events that include them.'],

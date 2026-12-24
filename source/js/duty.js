@@ -91,7 +91,7 @@
   const BASIC = { hockey: ['Skates', 'Stick', 'Helmet', 'Gloves', 'Shin and elbow pads', 'Jersey and socks', 'Water bottle'], rowing: ['Water bottle', 'Warm layer', 'Rain jacket', 'Hat', 'Dry socks', 'Snack'], volleyball: ['Court shoes', 'Knee pads', 'Jersey', 'Hair tie', 'Water bottle'], cycling: ['Bike', 'Helmet', 'Cycling shoes', 'Gloves', 'Spare tube and pump', 'Lights', 'Water bottles'], other: [] };
   const byO = (a, b) => (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1);
   function list(sp) {
-    const own = BASIC[sp].map((t, i) => { const id = 'i_' + sp + (i + 1), r = M.get(id); return M.raw(id, '_del') ? null : { id, t: r && r.t || t, o: i }; }).filter(Boolean), fixed = /^i_(hockey|rowing|volleyball|cycling|other)\d+$/;
+    const own = (BASIC[sp] || []).map((t, i) => { const id = 'i_' + sp + (i + 1), r = M.get(id); return M.raw(id, '_del') ? null : { id, t: r && r.t || t, o: i }; }).filter(Boolean), fixed = /^i_(hockey|rowing|volleyball|cycling|other)\d+$/;
     return own.concat(M.all('i').filter(r => r.sp === sp && r.t && !fixed.test(r.id)).sort(byO));
   }
   const extras = key => M.all('i').filter(r => r.k === key && r.t).sort(byO);

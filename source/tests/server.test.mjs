@@ -61,7 +61,11 @@ ok((await sync(K.key, [], r.top)).rows.length === 0, 'nothing new: nothing is se
 
 console.log('--- phones');
 r = await call('phones', {}, A.key); ok(r.phones.length === 3 && !/keyhash/.test(JSON.stringify(r)), 'the list shows 3 phones and no keys', r.phones);
-await call('remove-phone', { id: B.me.id }, A.key); r = await sync(B.key); ok(r._ === 401 && r.error === 'removed', 'a removed phone gets nothing');
+const loose = (await call('invite', { mem: 'm_par2' }, B.key)).code, fl = await call('feed-make', {}, B.key), cal = async () => (await fetch(site.url + new URL(fl.url).pathname)).status, plist = await call('phones', {}, A.key);
+ok(plist.phones.find(p => p.id === B.me.id).link === true && plist.phones.find(p => p.id === A.me.id).link === false && !JSON.stringify(plist).includes(new URL(fl.url).pathname.slice(5, 45)), 'the phone list says who has a calendar link, never the link');
+const B2 = await call('join', { code: (await call('invite', { mem: 'm_par2' }, A.key)).code }, null, '1.0.0.8'); await call('remove-phone', { id: B2.me.id }, A.key); ok(await cal() === 200, 'removing an old phone keeps the link unless asked');
+const loose2 = (await call('invite', { mem: 'm_par2' }, B.key)).code; await call('remove-phone', { id: B.me.id, link: true }, A.key); ok((await call('join', { code: loose }, null, '1.0.0.9')).error === 'code' && (await call('join', { code: loose2 }, null, '1.0.0.9')).error === 'code', 'codes made on a lost phone do not let it back in'); ok(await cal() === 404, 'and its calendar link stops when asked');
+ r = await sync(B.key); ok(r._ === 401 && r.error === 'removed', 'a removed phone gets nothing');
 for (let i = 0; i < 30; i++) await sync(B.key); ok((await sync(A.key)).ok, 'a removed phone that keeps asking does not lock out the family Wi-Fi');
 await sync(A.key, ch('m_kid1', { _del: true }, Date.now())); ok((await sync(K.key)).error === 'removed', 'removing a person removes their phone');
 await call('leave', {}, A.key); ok((await sync(A.key)).error === 'removed', 'a phone can disconnect itself');
