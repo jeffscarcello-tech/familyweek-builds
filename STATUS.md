@@ -5,7 +5,7 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t8` (0.7 test), Worker `l7` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t9` (1.0), Worker `l7` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
 | Live site | https://whosgotwho.shotpulse.app | app `dec24-t8` (0.7 test, same file as the test site), Worker `l7` | `/api/health` |
 
@@ -14,9 +14,11 @@ Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t9` or later, Worker `l8`, updater `u2`.
+App `dec..-t10` or later, Worker `l8`, updater `u2`.
 
 ## Done
+**`dec24-t9`, version 1.0:** the test site says it is the test site (first page, Today, This week, Drives, version line, problem reports). The live site never does. Same file for both; the address decides.
+
 **Live site made December 24, 2026** after Jeff's yes (Jeff looked himself that the names were free). Database `whosgotwho` (`acf61d4d-1853-4472-989f-961e65e98379`, empty), Worker `whosgotwho` byte-identical to the test one, address `whosgotwho.shotpulse.app`, workers.dev off, timer `*/15 * * * *`, secrets `SETUP_CODE`, `LINK_KEY`, `RESEND_API_KEY` ("whosgotwho live (send only)"), `SUPPORT_EMAIL`, `MAIL_ONLY_TO` = `anyone`; no `ADMIN_PASSWORD`. Updater `u2` with `TEST_DB` and `LIVE_DB`. Checked: health, first page at 390 and 1280, strangers and wrong codes refused, the test site still fine. Not checked: joining, email and Face ID on the live site; a before and after list of the other apps' addresses.
 **Live releases:** push the tested files to `live/` only after Jeff's yes in the chat.
 
@@ -51,7 +53,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 
 ## To ask for later
 - Nothing.
-- Next app version: show clearly which site is the test site, and a label without "test" on live.
+- Putting `dec24-t9` on the live site.
 
 ## Know this
 - Manitoba no longer changes its clocks (since November 1, 2026, UTC-5 all year).

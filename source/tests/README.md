@@ -9,6 +9,7 @@
 - `browser/cal.test.mjs`: the same on the screens, with two parents and a kid.
 - `mail.test.mjs`: address codes, morning, night-before and Sunday emails, once only, mail trouble, turning off, the calendar file and cancelled links. The mail service is made up: no test can send a real email.
 - `browser/mail.test.mjs`: the same on the screens.
+- `browser/site.test.mjs`: the test site says so on every page, the live site never does.
 - `browser/move.test.mjs`: a family moving to a new site with a backup file, then adding the calendar again.
 - `browser/face.test.mjs`: connecting with a virtual Face ID, forged answers, a lost phone, kids, no signal, no Face ID.
 - `updater.test.mjs`: the test and live sites each get only their own build.

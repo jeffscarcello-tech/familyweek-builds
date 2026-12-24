@@ -2,7 +2,9 @@
 /* The frame around every screen: top bar, tabs, pop-ups, joining, Settings, backup, updates. */
 (function () {
   const WG = window.WG, M = WG.m, T = WG.t, U = WG.u, esc = U.esc, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-  const APP = { build: '__BUILD__', label: '__LABEL__' }, KEY = 'wgw_state', DATA = 'wgw_data';
+  /* both sites run this same file: the address says which one it is */
+  const TEST = /^whosgotwhotest\./.test(location.hostname), TESTBAR = 'Test site. The family app is at whosgotwho.shotpulse.app';
+  const APP = { build: '__BUILD__', label: '__LABEL__' + (TEST ? ', test site' : '') }, KEY = 'wgw_state', DATA = 'wgw_data';
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const fresh = o => Object.assign({ v: 1, key: null, me: null, since: 0, support: '', theme: 'auto', text: '', updSeen: null, updTo: null, updTries: 0, lastBackup: null, mine: null, news: [] }, o || {});
   let st = fresh(read(KEY)), view = 'today', SG = '', sgTop = 0, full = false; M.load(read(DATA));
@@ -38,7 +40,7 @@
   const ICON = { today: svg('<circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15.5,14"/>'), week: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'), drives: svg('<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/>'), add: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'), settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>') };
   const h1 = '<h1>Who\'s Got <b>Who</b></h1>', logo = c => '<img' + (c ? ' class="' + c + '"' : '') + ' src="/icon.svg?v=' + APP.build + '" alt="">';
   function bar() {
-    const n = M.waiting(), off = T.phoneOff(), a = [];
+    const n = M.waiting(), off = T.phoneOff(), a = TEST ? [TESTBAR] : [];
     if (WG.sync.state === 'off') a.push('No signal. ' + (n ? U.n(n, 'change') + ' waiting to send' : 'Showing the last copy'));
     if (off) a.push('This phone\'s clock is ' + T.mins(Math.abs(off)) + ' ' + (off < 0 ? 'behind' : 'ahead of') + ' Manitoba time. Update the phone\'s software to fix it.');
     return a.map(t => '<div class="sync">' + esc(t) + '</div>').join('');
@@ -65,7 +67,7 @@
   const iosTab = () => /iPhone|iPad/.test(navigator.userAgent) && navigator.standalone === false;
   let anyway = false;
   function joinHtml() {
-    const head = '<div class="main"><div class="logo">' + logo() + h1 + '<p>Who is where, and when to leave.</p></div>' + (st.note ? '<div class="sync" role="status">' + esc(st.note) + '</div>' : '');
+    const head = '<div class="main"><div class="logo">' + logo() + h1 + '<p>Who is where, and when to leave.</p></div>' + (TEST ? '<div class="sync">' + TESTBAR + '</div>' : '') + (st.note ? '<div class="sync" role="status">' + esc(st.note) + '</div>' : '');
     if (iosTab() && !anyway) return head + '<div class="card"><h2>First, put it on your Home Screen</h2><ol class="steps"><li>Tap Share in Safari (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from there and type your code.</li></ol><p class="dim sm">A code works once, so save it for the Home Screen app.</p></div><button class="btn" id="jnAny">Use it here in Safari instead</button></div>';
     return head + '<div class="card"><label for="jnCode" style="margin-top:0">Your code</label><input class="field codein" id="jnCode" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"><div id="jnNameBox" hidden><label for="jnName">Your first name</label><input class="field" id="jnName" maxlength="30" autocomplete="given-name"></div><div class="err" id="jnErr" role="alert"></div><button class="btn pri" id="jnGo">' + (pc() ? 'Connect this computer' : 'Connect this phone') + '</button>' + WG.face.button() + (pc() ? '<h2 style="margin-top:18px">Where do I get a code?</h2><ol class="steps"><li>Open Who\'s Got Who on a parent\'s phone.</li><li>Go to Settings, <b>Phones</b>, <b>Add a phone</b>.</li><li>Tap your own name, then type the code here.</li></ol><p class="dim sm">It works once. Only use a computer you trust.</p>' : '<p class="dim sm">A parent makes the code in Settings, Phones. It works once.</p>') + '</div></div>';
   }
