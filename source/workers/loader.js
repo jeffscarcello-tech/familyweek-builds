@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l5';
+const LOADER = 'l6';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -525,7 +525,7 @@ async function mine(env, me, op, b, request) {
     await db.prepare("UPDATE mailset SET addr = want, want = '', code = '', live = 1, site = ?2, u = ?3, bad = 0 WHERE mem = ?1").bind(me.mem, site, Date.now()).run(); return state();
   }
   if (op === 'mail-set') {
-    const s = await get(); if (!s || !s.addr) return no('addr', 'Add your email address first.'); const t = /^(0[5-9]|1[01]):(00|15|30|45)$/.test(b.t || '') ? b.t : s.t, on = b.on === undefined ? s.live : b.on ? 1 : 0;
+    const s = await get(); if (!s || !s.addr) return no('addr', 'Add your email address first.'); const t = /^((0[5-9]|1[01]|1[7-9]|2[01]):(00|15|30|45)|22:00)$/.test(b.t || '') ? b.t : s.t, on = b.on === undefined ? s.live : b.on ? 1 : 0;
     await db.prepare('UPDATE mailset SET t = ?2, live = ?3, site = ?4, u = ?5 WHERE mem = ?1').bind(me.mem, t, on, site, t !== s.t || on !== s.live ? Date.now() : s.u).run(); return state();
   }
   if (op === 'mail-del') { await db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(me.mem).run(); return state(); }
@@ -550,7 +550,7 @@ async function offPage(request, env, tok) {
   const db = env.DB, say = (h, t, st) => new Response(`<!doctype html><html lang="en"><meta name=viewport content="width=device-width,initial-scale=1"><title>Who's Got Who</title><body style="${PLAIN}"><h2>${h}</h2>${t}`, { status: st || 200, headers: Object.assign({}, SAFE, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }) }); await ensure(db);
   const s = await db.prepare('SELECT mem, live FROM mailset WHERE tok = ?1').bind(tok).first(); if (!s) return say('This link does not work any more', '<p>You can turn emails on and off in the app: Settings, Emails and my calendar.</p>', 404);
   if (request.method === 'POST') await db.prepare('UPDATE mailset SET live = 0, u = ?2 WHERE mem = ?1').bind(s.mem, Date.now()).run();
-  return request.method === 'POST' || !s.live ? say('Your emails are off', '<p>To turn them on again, open the app: Settings, Emails and my calendar.</p>') : say('Turn your emails off?', '<p>The morning plan and the Sunday week ahead stop. Nothing changes for anyone else.</p><form method="post"><button style="font-size:18px;min-height:52px;width:100%;border:0;border-radius:14px;background:#a8400c;color:#fff;font-weight:bold">Turn them off</button></form>');
+  return request.method === 'POST' || !s.live ? say('Your emails are off', '<p>To turn them on again, open the app: Settings, Emails and my calendar.</p>') : say('Turn your emails off?', '<p>The daily plan and the Sunday week ahead stop. Nothing changes for anyone else.</p><form method="post"><button style="font-size:18px;min-height:52px;width:100%;border:0;border-radius:14px;background:#a8400c;color:#fff;font-weight:bold">Turn them off</button></form>');
 }
 
 /* ---------- API ---------- */

@@ -67,8 +67,9 @@
   /* ---------- which plans are due for one parent: [{k: the plan, at, till, m: () => the email or null}] ---------- */
   function due(set, now) {
     const me = M.get(set.mem); if (!me || me.role !== 'parent') return []; const HR = 3600000, d = T.wall(now).d, tom = T.add(d, 1), l = [], mk = (k, at, hrs, m) => { if (now >= at && now < at + hrs * HR && at >= set.u) l.push({ k: set.mem + ':' + k, m }); };
-    mk(d + ':day', T.at(d, set.t), 3, () => day(d, set.mem, set.off));
-    mk(tom + ':day', T.at(d, '20:00'), 4, () => { const f = first(M.on(tom)); return f && f.at <= T.at(tom, set.t) ? day(tom, set.mem, set.off) : null; });   // someone leaves before the morning email
+    if (set.t >= '12') mk(tom + ':day', T.at(d, set.t), 4, () => day(tom, set.mem, set.off));   // an afternoon or evening time means the evening before
+    else { mk(d + ':day', T.at(d, set.t), 3, () => day(d, set.mem, set.off));
+    mk(tom + ':day', T.at(d, '20:00'), 4, () => { const f = first(M.on(tom)); return f && f.at <= T.at(tom, set.t) ? day(tom, set.mem, set.off) : null; }); }   // someone leaves before the morning email
     if (T.dow(d) === 6) mk(tom + ':week', T.at(d, '19:00'), 4, () => week(tom, set.mem, set.off));
     return l;
   }

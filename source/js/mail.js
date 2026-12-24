@@ -2,7 +2,8 @@
    The address is kept online, never in the family's records, so it is on no other phone and in no backup. */
 (function () {
   const WG = window.WG, T = WG.t, U = WG.u, esc = U.esc, $ = s => document.querySelector(s), A = () => WG.app, OFF = 'That needs a connection. Try again.';
-  const TIMES = []; for (let h = 5; h < 12; h++) ['00', '15', '30', '45'].forEach(m => TIMES.push((h < 10 ? '0' : '') + h + ':' + m));
+  /* the day's plan comes that morning, or the evening before: a time after noon means the evening before */
+  const two = n => (n < 10 ? '0' : '') + n, range = (a, b) => { const l = []; for (let q = a * 4; q <= b * 4; q++) l.push(two(Math.floor(q / 4)) + ':' + two(q % 4 * 15)); return l; }, eve = () => R.t >= '12', plan = () => (eve() ? 'Evening' : 'Morning') + ' plan at';
   let R = null, whose = '';
   const at = ms => { const w = T.wall(ms), r = T.rel(w.d); return (/^(Today|Yesterday)$/.test(r) ? r.toLowerCase() : T.short(w.d)) + ' at ' + T.clock(w.t); };
   const err = t => { const e = $('#mlErr'); if (e) e.textContent = t; };
@@ -14,7 +15,7 @@
   function mail() {
     if (!R.addr) return '<div class="card"><h2>Emails</h2><p>Get the day\'s plan by email: who is where, when to leave and who is driving. On Sundays you also get the week ahead.</p><p class="dim sm">Example: “Today: 3 events, first leaves at 4:55 pm”</p><button class="btn pri" id="mlAdd">Set up my emails</button></div>';
     return '<div class="card"><h2>Emails</h2><p style="overflow-wrap:anywhere">To <b>' + esc(R.addr) + '</b></p><div class="seg"><button data-ml="1" aria-pressed="' + R.on + '">On</button><button data-ml="0" aria-pressed="' + !R.on + '">Off</button></div>' +
-      (R.on ? '<div class="list" style="margin:8px 0">' + item('mlTime', 'Morning plan at ' + T.clock(R.t), 'On days with something on', true) + item('', 'Week ahead', 'Sundays at 7:00 pm') + '</div><p class="dim sm">If someone leaves before the morning email, that plan comes at 8:00 pm the night before instead.</p>' : '<p class="dim">Nothing is sent to you.</p>') +
+      (R.on ? '<label>The day\'s plan comes</label><div class="seg"><button data-mw="21:00" aria-pressed="' + eve() + '">Evening before</button><button data-mw="06:30" aria-pressed="' + !eve() + '">That morning</button></div><div class="list" style="margin:8px 0">' + item('mlTime', plan() + ' ' + T.clock(R.t), eve() ? 'When the next day has something on' : 'On days with something on', true) + item('', 'Week ahead', 'Sundays at 7:00 pm') + '</div><p class="dim sm">' + (eve() ? 'Changes made after the email are in the app.' : 'If someone leaves before the morning email, that plan comes at 8:00 pm the night before instead.') + '</p>' : '<p class="dim">Nothing is sent to you.</p>') +
       (R.bad ? '<p class="drv bad sm">⚠️ An email could not be sent ' + esc(at(R.bad)) + '</p>' : R.last ? '<p class="dim sm">Last sent ' + esc(at(R.last)) + '</p>' : '') + '<div class="row"><button class="btn" id="mlCh">New address</button><button class="btn" id="mlNow">Send one now</button></div></div>';
   }
   const cal = () => '<div class="card"><h2>My calendar link</h2><p>See everyone\'s events in the calendar on your phone.</p>' + (R.feed ? '<p class="dim sm">Made ' + esc(at(R.feed.made)) + '. ' + (R.feed.used ? 'Last read ' + esc(at(R.feed.used)) + '.' : 'Not read by a calendar yet.') + '</p><div class="row"><button class="btn bad" id="fdDel">Cancel link</button><button class="btn" id="fdNew">Replace link</button></div>' : '<p class="dim sm">It is a private link. Anyone who has it can see where the kids will be.</p><button class="btn" id="fdAdd">Make my link</button>') + '</div>';
@@ -25,7 +26,8 @@
     const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = () => f(b); };
     on('mlAdd', address); on('mlCh', address);
     document.querySelectorAll('[data-ml]').forEach(b => { b.onclick = () => ask('mail-set', { on: b.dataset.ml === '1' }, b).then(r => { if (r) keep(r); }); });
-    on('mlTime', () => A().choose('Morning plan at', TIMES.map(t => [t, T.clock(t)]), R.t, t => ask('mail-set', { t }).then(r => { if (r) { keep(r); A().toast('Saved'); } })));
+    document.querySelectorAll('[data-mw]').forEach(b => { b.onclick = () => { if (b.getAttribute('aria-pressed') !== 'true') ask('mail-set', { t: b.dataset.mw }, b).then(r => { if (r) { keep(r); A().toast('Saved'); } }); }; });
+    on('mlTime', () => A().choose(plan(), (eve() ? range(17, 22) : range(5, 11.75)).map(t => [t, T.clock(t)]), R.t, t => ask('mail-set', { t }).then(r => { if (r) { keep(r); A().toast('Saved'); } })));
     on('mlNow', b => ask('mail-now', {}, b).then(r => { if (r) A().toast('Sent. Look in your inbox, and in spam.'); }));
     on('fdAdd', b => make(b)); on('fdNew', () => A().ask('Replace your link?', 'The old link stops working at once. You add the new one to your calendar again.', 'Replace', () => make($('#akOk'))));
     on('fdDel', () => A().ask('Cancel your link?', 'It stops working at once. A calendar that already has the events may keep them until you remove it there.', 'Cancel link', () => { A().closeSheet(); ask('feed-del').then(r => { if (r) { keep(r); A().toast('Link cancelled'); } }); }));

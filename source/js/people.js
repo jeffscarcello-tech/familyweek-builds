@@ -79,7 +79,7 @@
   }
   function code(m, r) {
     const c = r.code.slice(0, 4) + '-' + r.code.slice(4), w = T.wall(r.exp);
-    A().sheet('<h3>' + U.esc(m.n) + '\'s phone</h3><div class="code" id="ivCode">' + c + '</div><p class="dim">Works once, until ' + T.short(w.d) + ' at ' + T.clock(w.t) + '.</p><ol class="steps"><li>On that phone, open <b>' + U.esc(location.host) + '</b> in Safari.</li><li>Tap Share, then <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from the Home Screen and type the code there.</li></ol><div class="row"><button class="btn" id="ivShare">Send these steps</button><button class="btn pri" id="ivOk">Done</button></div>');
+    A().sheet('<h3>' + U.esc(m.n) + '\'s phone</h3><div class="code" id="ivCode">' + c + '</div><p class="dim">Works once, until ' + T.short(w.d) + ' at ' + T.clock(w.t) + '.</p><ol class="steps"><li>On that phone, open <b>' + U.esc(location.host) + '</b> in Safari.</li><li>Tap Share, then <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from the Home Screen and type the code there.</li></ol><p class="dim sm">On a computer, open the same address in any browser and type the code.</p><div class="row"><button class="btn" id="ivShare">Send these steps</button><button class="btn pri" id="ivOk">Done</button></div>');
     $('#ivOk').onclick = A().closeSheet;
     $('#ivShare').onclick = () => { const t = 'Who\'s Got Who: open https://' + location.host + ' in Safari, tap Share, then Add to Home Screen. Open it from there and type this code: ' + c + ' (works once, for 48 hours).'; if (navigator.share) navigator.share({ text: t }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => A().toast('Copied'), () => A().toast('Could not copy')); };
   }

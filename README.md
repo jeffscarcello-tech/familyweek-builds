@@ -28,6 +28,7 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 `source/run-tests.sh` builds and runs everything, about a minute. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
 
 ## Recent changes
+- December 24, 2026: `dec24-t6`, Worker `l6`. The daily email can come the evening before (5:00 to 10:00 pm) or that morning. The join page says "computer" on a computer and where the code comes from.
 - December 23, 2026: `dec23-t5`, Worker `l5`. Stage 4: emails and private calendar links.
 - December 23, 2026: `dec23-t4`, Worker `l4`. Stage 3: calendar links, league schedules, change alerts.
 - December 22, 2026: `dec22-t3`. Bottom of the Home Screen app fixed, cycling, workout, driver in the Add form and on Today.

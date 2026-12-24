@@ -52,8 +52,8 @@
     ]],
     ['mail', 'Emails and my calendar', [
       ['Get the plan by email', 'Settings, <b>Emails and my calendar</b>, <b>Set up my emails</b>. Type your address, then the code we send you. Each parent does this on their own phone.', ['Open Emails', 'settings', 'mail'], 'P'],
-      ['When do the emails come?', 'The morning plan comes at the time you pick, only on days with something on. The week ahead comes on Sundays at 7:00 pm. Each one can be up to 15 min late.', ['Open Emails', 'settings', 'mail'], 'P'],
-      ['Why did a plan come the night before?', 'Someone leaves before your morning email, so that plan comes at 8:00 pm the evening before instead. You do not get it twice. Later changes are in the app.', null, 'P'],
+      ['When do the emails come?', 'You pick: <b>Evening before</b> or <b>That morning</b>, and the time. It only comes when there is something on. The week ahead comes on Sundays at 7:00 pm. Each one can be up to 15 min late.', ['Open Emails', 'settings', 'mail'], 'P'],
+      ['I picked morning. Why did a plan come the night before?', 'Someone leaves before your morning email, so that plan comes at 8:00 pm the evening before instead. You do not get it twice. Later changes are in the app.', null, 'P'],
       ['No email came', 'Look in spam first. Then tap <b>Send one now</b>. Days with nothing on get no email.', ['Open Emails', 'settings', 'mail'], 'P'],
       ['What is in an email?', 'First names, times, places, drivers, clashes and changes. Never notes or packing. Do not forward it: it says where the kids will be.', null, 'P'],
       ['See it in my phone\'s calendar', 'Settings, <b>Emails and my calendar</b>, <b>Make my link</b>, then <b>Add to iPhone Calendar</b>. The link is shown once. Calendars can be hours late, so on game day look in this app.', ['Open Emails', 'settings', 'mail'], 'P'],
