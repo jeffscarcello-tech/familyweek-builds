@@ -14,7 +14,7 @@
     if (x.note) kv.push(['Note', x.note]);
     A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' + WG.cal.section(x) + WG.drives.section(x) + '<div class="gap"></div>' +
       (par && t.why === 'drive' && p ? '<button class="btn" id="evDrive">Add drive time</button><p></p>' : '') +
-      '<div class="row">' + (p && p.a ? '<a class="btn" id="evMap" target="_blank" rel="noopener noreferrer" href="https://maps.apple.com/?daddr=' + encodeURIComponent(p.a) + '">Directions</a>' : '') + (par && !M.over(x) && x.who.length ? '<button class="btn" id="evSend">Send details</button>' : '') + '</div>' +
+      '<div class="row">' + (p && p.a ? '<a class="btn" id="evMap" target="_blank" rel="noopener noreferrer" href="https://maps.apple.com/?daddr=' + encodeURIComponent(p.a) + '">Directions</a>' : '') + (par && !M.over(x) && x.who.length ? '<button class="btn" id="evSend">Send details</button>' : '') + '</div>' + WG.send.line(x) +
       (par ? '<div class="row"><button class="btn" id="evOff">' + (x.x ? 'Back on' : 'Call it off') + '</button><button class="btn bad" id="evDel">Delete</button></div><div class="row"><button class="btn' + (WG.duty.need(x) ? '' : ' pri') + '" id="evEdit">Edit</button></div>' : ''));
     WG.drives.bindSection(x); if (!par) return; WG.cal.bindSection(x);
     if ($('#evSend')) $('#evSend').onclick = () => { const y = M.find(key); if (!y) return gone(); WG.send.sheet(y); };
