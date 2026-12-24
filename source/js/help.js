@@ -25,6 +25,7 @@
     ]],
     ['drives', 'Drivers and packing', [
       ['Say who is driving', 'Tap <b>I\'ll drive</b> under the event on Today or in <b>Drives</b>. <b>Someone else</b> picks another person or a ride with another family. When you add an event you can pick <b>Who is driving</b> right there.', ['Open Drives', 'drives', ''], 'P'],
+      ['Tell someone who gives a ride', 'Tap the event, then <b>Send details</b>. The message is written for you: who, when, where and a map link. Change it if you like, then send it as a text or copy it. It does not include the time you leave home, and the note goes in only if you choose it. They are not told if something changes later, so send it again.', null, 'P'],
       ['One way only', 'Tap the event. <b>Drop-off only</b> means the driver does not stay, and the way home still needs someone. <b>Someone else drives home</b> picks that person.', null, 'P'],
       ['The same driver every week', 'Pick the driver for one date, then tap <b>Same every Tuesday</b>. Dates you set one by one stay as they are.', null, 'P'],
       ['What is a clash?', 'One driver needed in two places, or one person at two events at once. Drives shows it with ideas: a free driver, a swap, or a ride. Nothing changes until you tap one.', null, 'P'],

@@ -5,18 +5,20 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t11` (1.2), Worker `l8` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t12` (1.3), Worker `l8` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t11` (1.2, same file as the test site), Worker `l8` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec24-t11` (1.2), Worker `l8` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t12` or later, Worker `l9`, updater `u3`.
+App `dec..-t13` or later, Worker `l9`, updater `u3`.
 
 ## Done
+**`dec24-t12`, version 1.3:** Send details on an event: a ready-written message (who, when, where, ride, map) to text or copy. Parents only. Never the leave time or family drivers; the note only when chosen. App only. 4,687 local checks.
+
 **`dec24-t11`, version 1.2, needs Worker `l8`:** privacy check. Removing a lost phone also stops unused join codes and can cancel that person's calendar link. One damaged value in a record no longer stops the app from opening (every field is checked in `js/model.js`, `FIT`). Hostile text tested on every screen, in emails and calendars. 4,660 local checks.
 
 **`dec24-t10`, version 1.1:** the first steps no longer vanish with the first event. "Finish setting up" stays on Today (calendars, phones, daily email) until done or hidden, ticks itself off, and can be brought back in Help. Newly joined parents only. Help on moving a backup. The Add to Home Screen steps mention the ••• button. 4,627 local checks.
@@ -56,7 +58,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
 ## To ask for later
-- Nothing.
+- Putting `dec24-t12` (1.3) on the live site. App only.
 
 ## Know this
 - The "Weekly app health check" (Mondays 6:36 am) covers the live site, the test site and the updater since December 24, 2026.

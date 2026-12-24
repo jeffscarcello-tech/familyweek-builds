@@ -43,7 +43,7 @@ button{cursor:pointer}
 .btn.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
 .btn.bad{color:var(--bad)}
 .btn[disabled]{opacity:.5}
-.row{display:flex;gap:10px;margin-top:10px}.row>*{flex:1 1 0;min-width:0}
+.row:empty{display:none!important}.row{display:flex;gap:10px;margin-top:10px}.row>*{flex:1 1 0;min-width:0}
 .field{display:block;width:100%;min-width:0;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:10px 14px;font-size:18px;margin:6px 0 12px;-webkit-appearance:none;appearance:none}
 input[type=date].field,input[type=time].field{text-align:left}input::-webkit-date-and-time-value{text-align:left}
 textarea.field{min-height:84px;resize:vertical}

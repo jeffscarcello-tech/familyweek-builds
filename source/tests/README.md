@@ -10,6 +10,7 @@
 - `mail.test.mjs`: address codes, morning, night-before and Sunday emails, once only, mail trouble, turning off, the calendar file and cancelled links. The mail service is made up: no test can send a real email.
 - `browser/mail.test.mjs`: the same on the screens.
 - `browser/hostile.test.mjs`: names, notes, calendars and backups full of HTML never become part of a page or an email.
+- `browser/send.test.mjs`: Send details: what the message says and never says, the note, copy, share, cancel, kids.
 - `browser/start.test.mjs`: the setup list: ticks itself off, hides, comes back from Help, never for kids or phones already in use.
 - `browser/site.test.mjs`: the test site says so on every page, the live site never does.
 - `browser/move.test.mjs`: a family moving to a new site with a backup file, then adding the calendar again.
