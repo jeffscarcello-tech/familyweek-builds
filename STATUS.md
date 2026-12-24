@@ -7,7 +7,7 @@ Last updated December 24, 2026.
 |---|---|---|---|
 | Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t9` (1.0), Worker `l7` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t8` (0.7 test, same file as the test site), Worker `l7` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec24-t9` (1.0, same file as the test site), Worker `l7` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
@@ -53,7 +53,6 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 
 ## To ask for later
 - Nothing.
-- Putting `dec24-t9` on the live site.
 
 ## Know this
 - Manitoba no longer changes its clocks (since November 1, 2026, UTC-5 all year).
