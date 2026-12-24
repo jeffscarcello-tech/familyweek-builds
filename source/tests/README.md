@@ -9,6 +9,8 @@
 - `browser/cal.test.mjs`: the same on the screens, with two parents and a kid.
 - `mail.test.mjs`: address codes, morning, night-before and Sunday emails, once only, mail trouble, turning off, the calendar file and cancelled links. The mail service is made up: no test can send a real email.
 - `browser/mail.test.mjs`: the same on the screens.
+- `browser/face.test.mjs`: connecting with a virtual Face ID, forged answers, a lost phone, kids, no signal, no Face ID.
+- `updater.test.mjs`: the test and live sites each get only their own build.
 - `browser/drives.test.mjs`: the same on the screens, on a packed Saturday of 8 events.
 - `browser/app.test.mjs`: every feature by tapping, including adding an event quickly.
 - `browser/buttons.test.mjs`: the remaining buttons, and a check that every button in the code is tapped by a test.

@@ -67,29 +67,32 @@
   function joinHtml() {
     const head = '<div class="main"><div class="logo">' + logo() + h1 + '<p>Who is where, and when to leave.</p></div>' + (st.note ? '<div class="sync" role="status">' + esc(st.note) + '</div>' : '');
     if (iosTab() && !anyway) return head + '<div class="card"><h2>First, put it on your Home Screen</h2><ol class="steps"><li>Tap Share in Safari (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from there and type your code.</li></ol><p class="dim sm">A code works once, so save it for the Home Screen app.</p></div><button class="btn" id="jnAny">Use it here in Safari instead</button></div>';
-    return head + '<div class="card"><label for="jnCode" style="margin-top:0">Your code</label><input class="field codein" id="jnCode" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"><div id="jnNameBox" hidden><label for="jnName">Your first name</label><input class="field" id="jnName" maxlength="30" autocomplete="given-name"></div><div class="err" id="jnErr" role="alert"></div><button class="btn pri" id="jnGo">' + (pc() ? 'Connect this computer' : 'Connect this phone') + '</button>' + (pc() ? '<h2 style="margin-top:18px">Where do I get a code?</h2><ol class="steps"><li>Open Who\'s Got Who on a parent\'s phone.</li><li>Go to Settings, <b>Phones</b>, <b>Add a phone</b>.</li><li>Tap your own name, then type the code here.</li></ol><p class="dim sm">It works once. Only use a computer you trust.</p>' : '<p class="dim sm">A parent makes the code in Settings, Phones. It works once.</p>') + '</div></div>';
+    return head + '<div class="card"><label for="jnCode" style="margin-top:0">Your code</label><input class="field codein" id="jnCode" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"><div id="jnNameBox" hidden><label for="jnName">Your first name</label><input class="field" id="jnName" maxlength="30" autocomplete="given-name"></div><div class="err" id="jnErr" role="alert"></div><button class="btn pri" id="jnGo">' + (pc() ? 'Connect this computer' : 'Connect this phone') + '</button>' + WG.face.button() + (pc() ? '<h2 style="margin-top:18px">Where do I get a code?</h2><ol class="steps"><li>Open Who\'s Got Who on a parent\'s phone.</li><li>Go to Settings, <b>Phones</b>, <b>Add a phone</b>.</li><li>Tap your own name, then type the code here.</li></ol><p class="dim sm">It works once. Only use a computer you trust.</p>' : '<p class="dim sm">A parent makes the code in Settings, Phones. It works once.</p>') + '</div></div>';
   }
   function bindJoin() {
     if ($('#jnAny')) { $('#jnAny').onclick = () => { anyway = true; render(); }; return; }
     const e = $('#jnErr'), b = $('#jnGo'), box = $('#jnNameBox');
+    const enter = r => { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, key: r.key, me: r.me }); M.load(null); view = 'today'; save(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); return WG.sync.run().then(() => WG.face.offer(r)); };
+    WG.face.bind(enter);
     b.onclick = () => {
       const code = $('#jnCode').value.trim(), name = $('#jnName').value.trim(); if (!code) { e.textContent = 'Type your code'; return; } if (!box.hidden && !name) { e.textContent = 'Type your first name'; return; }
       b.disabled = true; e.textContent = '';
       WG.sync.post('join', { code, name, device: device() }).then(r => {
         b.disabled = false; if (r.error === 'name') { box.hidden = false; $('#jnName').focus(); e.textContent = ''; return; } if (!r.ok) { e.textContent = r.message || 'Something went wrong. Try again.'; return; }
-        st = fresh({ theme: st.theme, text: st.text, key: r.key, me: r.me }); M.load(null); view = 'today'; save(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); WG.sync.run();
+        enter(r);
       }).catch(() => { b.disabled = false; e.textContent = 'That needs a connection. Try again.'; });
     };
     $$('#jnCode,#jnName').forEach(i => { i.onkeydown = k => { if (k.key === 'Enter') b.click(); }; });
   }
   /* take the family off this phone */
-  function out(note) { st = fresh({ theme: st.theme, text: st.text, note: note || '' }); M.load(null); try { localStorage.removeItem(DATA); } catch (e) {} save(); closeSheet(); view = 'today'; SG = ''; render(true); }
-  function leave() { const n = M.waiting(); ask('Disconnect this phone?', (n ? U.n(n, 'change') + ' not sent yet will be lost. ' : '') + 'The schedule comes off this phone. To come back you need a new code from a parent. If this is the only parent phone, add another one first.', 'Disconnect', () => { WG.sync.post('leave').catch(() => {}); out(''); }); }
+  function out(note) { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, note: note || '' }); M.load(null); try { localStorage.removeItem(DATA); } catch (e) {} save(); closeSheet(); view = 'today'; SG = ''; render(true); }
+  function leave() { const n = M.waiting(); ask('Disconnect this phone?', (n ? U.n(n, 'change') + ' not sent yet will be lost. ' : '') + 'The schedule comes off this phone. To come back you need ' + WG.face.NAME + ', if you turned it on, or a new code from a parent. If this is the only parent phone, add another one first.', 'Disconnect', () => { WG.sync.post('leave').catch(() => {}); out(''); }); }
 
   /* ---------- settings: a short menu, each part on its own page ---------- */
   function settingsHtml() {
     const seg = (id, k, arr, cur) => '<div class="seg" id="' + id + '">' + arr.map(o => '<button data-' + k + '="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>').join('') + '</div>', P = parent(), W = WG.people;
     const parts = (P ? [['people', '👪', 'Family', 'Names, colours, looks, sports', W.familyHtml()], ['places', '📍', 'Places', 'Rinks and gyms, with drive times', W.placesHtml()], ['packs', '🎒', 'Packing lists', 'What to bring for each sport', WG.drives.listsHtml()], ['cals', '📅', 'Calendars', 'Team apps and league schedules', WG.cal.html()], ['mail', '✉️', 'Emails and my calendar', 'Daily plan, week ahead, private link', WG.mail.html()], ['sports', '⏰', 'Arrive early', 'How long before the start', W.sportsHtml()], ['phones', '📱', 'Phones', 'Add or remove a phone', W.phonesHtml()]] : []).concat([
+      ['face', '🔐', WG.face.TITLE, 'Connect again without a code', WG.face.html()],
       ['look', '🎨', 'Look and text size', 'Light or dark, larger text', '<div class="card"><h2>Look</h2>' + seg('themeSeg', 't', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], st.theme) + '<p class="dim sm">Auto follows the phone.</p></div><div class="card"><h2>Text size</h2>' + seg('textSeg', 'tx', [['', 'Normal'], ['l', 'Large'], ['xl', 'Largest']], st.text || '') + '<p class="dim sm">For this phone only.</p></div>']],
       P ? [['backup', '💾', 'Backup', 'Save or restore a file', '<div class="card"><h2>Backup</h2><p class="dim sm">The schedule is kept online and on every phone. A file is an extra copy. It has names, places and times in it, so keep it private. Calendar links and email addresses are not in it.</p><div class="list"><button class="item" id="sFile"><span class="l"><b>Save a backup file</b><small>' + (st.lastBackup ? 'Last saved ' + T.short(T.wall(st.lastBackup).d) : 'Not saved yet') + '</small></span><span class="r">›</span></button><button class="item" id="sRs"><span class="l"><b>Restore from a file</b><small>Puts back what is in the file. Newer events stay.</small></span><span class="r">›</span></button></div><input type="file" id="sRsF" accept=".json,application/json" hidden></div>']] : [],
       [['app', '⚙️', 'App', 'Version ' + esc(APP.label) + ', updates, help, problems', '<div class="card"><h2>App</h2><div class="list"><div class="item"><span class="l"><b>Version</b><small id="verLine">' + esc(APP.label) + ' (' + esc(APP.build) + ')</small></span></div><button class="item" id="sUpd"><span class="l"><b>Check for updates</b><small id="updSmall" role="status">Looks for a newer version</small></span></button><button class="item" id="sRep"><span class="l"><b>Report a problem</b><small>Your version and phone type are added for you</small></span></button><button class="item" id="sHelp"><span class="l"><b>Help and FAQ</b><small>Answers you can search, with or without signal</small></span><span class="r">›</span></button></div></div>']]);
@@ -103,6 +106,7 @@
     $$('#themeSeg button').forEach(b => { b.onclick = () => { st.theme = b.dataset.t; save(); applyTheme(); render(); }; }); $$('#textSeg button').forEach(b => { b.onclick = () => { st.text = b.dataset.tx; save(); applyTheme(); render(); }; });
     on('sFile', fileBackup); on('sRs', () => $('#sRsF').click()); if ($('#sRsF')) $('#sRsF').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) f.text().then(restore, () => toast('Could not read that file')); };
     on('sUpd', checkButton); on('sRep', reportSheet); on('sHelp', () => WG.help.open('settings'));
+    if (SG === 'face') WG.face.load();
     if (parent()) { WG.people.bind(); WG.cal.bind(); if (SG === 'phones') WG.people.phones(); if (SG === 'mail') WG.mail.load(); }
   }
 
@@ -157,7 +161,7 @@
   if ('serviceWorker' in navigator) { navigator.serviceWorker.addEventListener('controllerchange', quietUpdateCheck); addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); }); }
   setTimeout(quietUpdateCheck, 2500);
 
-  WG.app = { st: () => st, save, parent, toast, sheet, closeSheet, choose, ask, render, refresh, go, out, leave, view: () => view };
+  WG.app = { st: () => st, save, parent, device, toast, sheet, closeSheet, choose, ask, render, refresh, go, out, leave, view: () => view };
   render(); afterReload(); if (st.key) WG.sync.run();
   window.__WG = { APP, WG, st: () => st, render, reportInfo, reportUrl, liveBuild, checkButton, quietUpdateCheck, snapshot, restore, sheetX, go };
 })();

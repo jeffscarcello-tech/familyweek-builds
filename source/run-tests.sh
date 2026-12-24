@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the app, then runs every test side by side. One log per test in source/tests/logs.
 cd "$(dirname "$0")"; export NODE_NO_WARNINGS=1; L=tests/logs; mkdir -p $L; node build.mjs || exit 1
-T="tests/model tests/duty tests/server tests/cal tests/mail tests/browser/cal tests/browser/mail tests/browser/app tests/browser/phones tests/browser/update tests/browser/buttons tests/browser/drives"
+T="tests/updater tests/model tests/duty tests/server tests/cal tests/mail tests/browser/cal tests/browser/mail tests/browser/face tests/browser/app tests/browser/phones tests/browser/update tests/browser/buttons tests/browser/drives"
 for t in $T; do [ -f $t.test.mjs ] && (timeout 170 node $t.test.mjs > $L/$(echo ${t#tests/} | tr / -).log 2>&1; echo "exit $?" >> $L/$(echo ${t#tests/} | tr / -).log) & done
 (timeout 170 node tests/browser/tour.test.mjs > $L/tour.log 2>&1; echo "exit $?" >> $L/tour.log) & wait
 for f in $L/*.log; do echo "$(basename $f .log): $(grep -h ' passed' $f) $(tail -1 $f)"; done; ! grep -L '^exit 0' $L/*.log | grep .

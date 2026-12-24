@@ -59,8 +59,14 @@
       ['See it in my phone\'s calendar', 'Settings, <b>Emails and my calendar</b>, <b>Make my link</b>, then <b>Add to iPhone Calendar</b>. The link is shown once. Calendars can be hours late, so on game day look in this app.', ['Open Emails', 'settings', 'mail'], 'P'],
       ['Someone else has my calendar link', 'Anyone with the link can see where the kids will be. Tap <b>Replace link</b> or <b>Cancel link</b> and the old one stops at once. A calendar that already copied the events may keep them for a while. Removing a phone does not stop its link, so do both.', ['Open Emails', 'settings', 'mail'], 'P']
     ]],
+    ['face', 'Face ID and connecting again', [
+      ['Connect without a code', 'Settings, <b>Face ID</b> (or Touch ID, Windows Hello, fingerprint), <b>Turn on for this device</b>. Next time, tap <b>Use Face ID</b> on the first page. Turn it on only on a device that is yours.', ['Open it', 'settings', 'face']],
+      ['Does the app see my face?', 'No. Your device does the check and only tells the app it is you.', null],
+      ['It is not there, or does not work', 'An iPhone needs iCloud Keychain or another password app switched on. A code from a parent always works.', null],
+      ['A phone is lost', 'On another parent\'s phone: Settings, <b>Phones</b>, tap the lost phone, <b>Remove</b>. It stops getting the schedule, and Face ID set up or used on it stops working too.', ['Open Phones', 'settings', 'phones'], 'P']
+    ]],
     ['private', 'Privacy and problems', [
-      ['Who can see our schedule?', 'Only phones that joined with a code from a parent. There are no public pages. A parent can also make a private calendar link, and anyone who has that link can see the events. Parents see everything. A kid\'s phone gets only the events that include them.'],
+      ['Who can see our schedule?', 'Only phones that joined with a code from a parent, or came back with Face ID, a fingerprint or Windows Hello. There are no public pages. A parent can also make a private calendar link, and anyone who has that link can see the events. Parents see everything. A kid\'s phone gets only the events that include them.'],
       ['What is kept?', 'First names, colours, looks, places, events, notes, drivers and packing. They are kept online and on each connected phone. A parent\'s email address is kept online only, and emails go out through a mail service called Resend. No photos, no ads, no tracking.'],
       ['Backup', 'Settings, <b>Backup</b> saves a file with everything in it except calendar links and email addresses, and can put it back.', ['Open Backup', 'settings', 'backup'], 'P'],
       ['Something is wrong', 'Settings, App, <b>Report a problem</b>. Say what happened and what you expected.', ['Open App', 'settings', 'app']]

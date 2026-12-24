@@ -20,6 +20,7 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 - **Packing:** a list per sport, plus extras for one event. A tick is saved per person, thing and date. A kid's phone may write its own ticks and nothing else; the server checks.
 - **Calendars:** the Worker reads each one every 30 minutes (at :15 and :45; the timer is `*/15 * * * *`), and `js/cal.js` shows them. Links are locked on the server and never sent back. An event follows its calendar until a parent changes that time or place by hand. A failed or empty reading changes nothing. Details: `source/docs/PLAN-stage3.md`.
 - **Emails:** `js/mail.js` is the Settings page, `workers/write.js` writes them, `mailRun` in `workers/loader.js` sends them through Resend. One per parent per plan. An address must be confirmed with a code. `MAIL_ONLY_TO` says who may get email. Details: `source/docs/PLAN-stage4.md`.
+- **Face ID (passkeys):** `js/face.js` and the "Face ID" part of `workers/loader.js` (tables `face`, `facephone`, `pkch`), copied from CrankPulse. A key belongs to a person and works on one web address only. Removing a phone also removes every key added on it or used from it.
 - **Private calendar link:** `/cal/<secret>.ics`, one per parent, shown once, only its fingerprint is kept.
 - **The Worker** is put together by `source/worker.mjs`: `loader.js` with the app's own schedule code inside. Never upload `loader.js` alone.
 - **Lost every parent phone:** put a new `SETUP_CODE` on the Worker and join with the same first name.
@@ -28,6 +29,7 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 `source/run-tests.sh` builds and runs everything, about a minute. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
 
 ## Recent changes
+- December 24, 2026: `dec24-t7`, Worker `l7`. Connect again with Face ID, Touch ID, a fingerprint or Windows Hello. Updater `u2` (knows a live site) is written and tested, not installed yet.
 - December 24, 2026: `dec24-t6`, Worker `l6`. The daily email can come the evening before (5:00 to 10:00 pm) or that morning. The join page says "computer" on a computer and where the code comes from.
 - December 23, 2026: `dec23-t5`, Worker `l5`. Stage 4: emails and private calendar links.
 - December 23, 2026: `dec23-t4`, Worker `l4`. Stage 3: calendar links, league schedules, change alerts.

@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l6';
+const LOADER = 'l7';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -64,6 +64,9 @@ async function ensure(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS srcev (src TEXT NOT NULL, k TEXT NOT NULL, base TEXT NOT NULL, ev TEXT NOT NULL, miss INTEGER NOT NULL, PRIMARY KEY (src, k))'),
     db.prepare("CREATE TABLE IF NOT EXISTS mailset (mem TEXT PRIMARY KEY, addr TEXT NOT NULL DEFAULT '', t TEXT NOT NULL DEFAULT '06:30', live INTEGER NOT NULL DEFAULT 0, want TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0, exp INTEGER NOT NULL DEFAULT 0, tok TEXT NOT NULL, site TEXT NOT NULL, u INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0)"),
     db.prepare('CREATE TABLE IF NOT EXISTS mailed (k TEXT PRIMARY KEY, at INTEGER NOT NULL, st TEXT NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS face (id TEXT PRIMARY KEY, mem TEXT NOT NULL, k TEXT NOT NULL, cnt INTEGER NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, last INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS facephone (face TEXT NOT NULL, phone TEXT NOT NULL, PRIMARY KEY (face, phone))'),
+    db.prepare('CREATE TABLE IF NOT EXISTS pkch (ch TEXT PRIMARY KEY, kind TEXT NOT NULL, uid TEXT NOT NULL, exp INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS feed (mem TEXT PRIMARY KEY, h TEXT NOT NULL UNIQUE, made INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)'),
   ]);
   ready = true;
@@ -130,7 +133,7 @@ async function sync(env, me, b) {
     st.push(putField(db, c.id, c.f, c.v, c.u, me.id));
   }
   for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50));
-  for (const m of drop) await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m), db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(m), db.prepare('DELETE FROM feed WHERE mem = ?1').bind(m)]);
+  for (const m of drop) await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m), db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(m), db.prepare('DELETE FROM feed WHERE mem = ?1').bind(m), db.prepare('DELETE FROM face WHERE mem = ?1').bind(m)]);
   const since = Math.max(0, Math.floor(+b.since || 0)), t = await top(db), who = { id: me.id, mem: me.mem, role: me.role };
   const base = { ok: true, me: who, refused, now: Date.now(), support: env.SUPPORT_EMAIL || '' };
   if (since === t) return Object.assign(base, { rows: [], top: t });
@@ -143,10 +146,11 @@ async function sync(env, me, b) {
 }
 
 /* ---------- joining ---------- */
+const tooMany = () => json({ error: 'full', message: 'This family already has ' + MAX_PHONES + ' phones. Remove one in Settings first.' }, 400);
 async function newPhone(db, mem, dev) {
   const key = rand(40), id = 'ph' + rand(10), now = Date.now();
   await db.prepare('INSERT INTO phone (id, mem, dev, keyhash, created, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?5)').bind(id, mem, dev, await sha('wgkey:' + key), now).run();
-  return { ok: true, key, me: { id, mem } };
+  return { ok: true, key, me: { id, mem }, face: !!(await db.prepare('SELECT id FROM face WHERE mem = ?1 LIMIT 1').bind(mem).first()) };
 }
 async function join(request, env) {
   const db = env.DB, s = await strikes(db, request, 'join');
@@ -155,13 +159,12 @@ async function join(request, env) {
   const code = cleanCode(b.code), dev = cleanName(b.device) || 'Phone', name = cleanName(b.name);
   const wrong = async m => { await s.add(); return json({ error: 'code', message: m }, 400); };
   const n = await db.prepare('SELECT COUNT(*) AS n FROM phone WHERE gone = 0').first();
-  const full = () => json({ error: 'full', message: 'This family already has ' + MAX_PHONES + ' phones. Remove one in Settings first.' }, 400);
   const setup = cleanCode(env.SETUP_CODE);
   if (setup.length >= 8 && same(code, setup)) {          // the first parent phone (or a new code after every parent phone was lost)
     const k = 'setup:' + await sha('setup:' + setup);
     if (await db.prepare('SELECT v FROM appmeta WHERE k = ?1').bind(k).first()) return wrong('That code was already used. Ask a parent for a new one.');
     if (!name) return json({ error: 'name', message: 'What is your first name?' }, 400);
-    if (n.n >= MAX_PHONES) return full();
+    if (n.n >= MAX_PHONES) return tooMany();
     const got = await db.prepare("INSERT INTO appmeta (k, v) VALUES (?1, '1') ON CONFLICT(k) DO NOTHING RETURNING k").bind(k).first();
     if (!got) return wrong('That code was already used. Ask a parent for a new one.');
     const rows = (await db.prepare("SELECT a.id AS id, a.v AS v FROM fld a JOIN fld r ON r.id = a.id AND r.f = 'role' AND r.v = '\"parent\"' WHERE a.f = 'n' AND NOT EXISTS (SELECT 1 FROM fld d WHERE d.id = a.id AND d.f = '_del' AND d.v = 'true')").all()).results || [];
@@ -173,7 +176,7 @@ async function join(request, env) {
   if (!inv) return wrong('That code is not right. Check it and try again.');
   if (inv.used) return wrong('That code was already used. Ask for a new one.');
   if (inv.exp < Date.now()) return wrong('That code has expired. Ask for a new one.');
-  if (n.n >= MAX_PHONES) return full();
+  if (n.n >= MAX_PHONES) return tooMany();
   if (!await db.prepare('UPDATE invite SET used = 1 WHERE code = ?1 AND used = 0 RETURNING code').bind(h).first()) return wrong('That code was already used. Ask for a new one.');
   return json(await newPhone(db, inv.mem, dev));
 }
@@ -553,17 +556,115 @@ async function offPage(request, env, tok) {
   return request.method === 'POST' || !s.live ? say('Your emails are off', '<p>To turn them on again, open the app: Settings, Emails and my calendar.</p>') : say('Turn your emails off?', '<p>The daily plan and the Sunday week ahead stop. Nothing changes for anyone else.</p><form method="post"><button style="font-size:18px;min-height:52px;width:100%;border:0;border-radius:14px;background:#a8400c;color:#fff;font-weight:bold">Turn them off</button></form>');
 }
 
+/* ---------- Face ID, Touch ID, a fingerprint or Windows Hello (passkeys), copied from CrankPulse loader c12 (read only original) ----------
+   Another way to connect a phone as the same person, without a code. The device keeps the private key; here is only the public key.
+   A key works on this exact address only. Codes always keep working. */
+const MAX_PASSKEYS = 10, PK_MINUTES = 5;
+const pkBytes = s => { if (typeof s !== 'string' || !/^[A-Za-z0-9_-]{1,8000}$/.test(s)) throw new Error('b64'); return b64bytes(s.replace(/-/g, '+').replace(/_/g, '/')); };
+const sameBytes = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; };
+/* the small part of CBOR that passkeys use; returns [value, next position] */
+function cbor(b, o, depth) {
+  if (o >= b.length || depth > 6) throw new Error('cbor');
+  const major = b[o] >> 5, low = b[o] & 31; let n = low; o++;
+  if (low >= 24) { const k = { 24: 1, 25: 2, 26: 4 }[low]; if (!k || o + k > b.length) throw new Error('cbor'); n = 0; for (let i = 0; i < k; i++) n = n * 256 + b[o++]; }
+  if (major === 0) return [n, o];
+  if (major === 1) return [-1 - n, o];
+  if (major === 2 || major === 3) { if (o + n > b.length) throw new Error('cbor'); const v = b.slice(o, o + n); return [major === 2 ? v : new TextDecoder().decode(v), o + n]; }
+  if (major === 4) { const a = []; for (let i = 0; i < n; i++) { const r = cbor(b, o, depth + 1); a.push(r[0]); o = r[1]; } return [a, o]; }
+  if (major === 5) { const m = new Map(); for (let i = 0; i < n; i++) { const k = cbor(b, o, depth + 1), v = cbor(b, k[1], depth + 1); m.set(k[0], v[0]); o = v[1]; } return [m, o]; }
+  if (major === 7 && low < 24) return [null, o];
+  throw new Error('cbor');
+}
+const b64u = u8 => btoa(String.fromCharCode(...new Uint8Array(u8))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function pkChallenge(env, kind, uid) {
+  const ch = b64u(crypto.getRandomValues(new Uint8Array(32))), now = Date.now();
+  await env.DB.prepare('DELETE FROM pkch WHERE exp < ?1').bind(now).run();
+  await env.DB.prepare('INSERT INTO pkch (ch, kind, uid, exp) VALUES (?1, ?2, ?3, ?4)').bind(await sha('pk:' + ch), kind, uid, now + PK_MINUTES * 60000).run();
+  return ch;
+}
+/* checks what the browser signed: the right kind, our address, and a challenge we gave out, used once */
+async function pkClient(env, url, cdj, type, kind, uid) {
+  const c = JSON.parse(new TextDecoder().decode(cdj));
+  if (c.type !== type || c.origin !== url.origin || c.crossOrigin === true || typeof c.challenge !== 'string') throw new Error('client');
+  const row = await env.DB.prepare('DELETE FROM pkch WHERE ch = ?1 AND kind = ?2 AND uid = ?3 AND exp > ?4 RETURNING ch').bind(await sha('pk:' + c.challenge), kind, uid, Date.now()).first();
+  if (!row) throw new Error('challenge');
+}
+/* the authenticator's part: made for this address, by a person (0x01) who passed the face, finger or passcode check (0x04) */
+async function pkAuthData(ad, url) {
+  if (ad.length < 37 || !sameBytes(ad.slice(0, 32), new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(url.hostname)))) || (ad[32] & 5) !== 5) throw new Error('authdata');
+  return { flags: ad[32], count: ((ad[33] << 24) | (ad[34] << 16) | (ad[35] << 8) | ad[36]) >>> 0 };
+}
+function pkKey(k) {
+  if (!(k instanceof Map)) throw new Error('key');
+  const by = (v, n) => { if (!(v instanceof Uint8Array) || (n ? v.length !== n : v.length < 256 || v.length > 512)) throw new Error('key'); return b64u(v); };
+  if (k.get(1) === 2 && k.get(3) === -7 && k.get(-1) === 1) return { kty: 'EC', crv: 'P-256', x: by(k.get(-2), 32), y: by(k.get(-3), 32) };
+  if (k.get(1) === 3 && k.get(3) === -257 && k.get(-2) instanceof Uint8Array && k.get(-2).length <= 4) return { kty: 'RSA', n: by(k.get(-1)), e: b64u(k.get(-2)) };
+  throw new Error('key');
+}
+const pkImport = k => crypto.subtle.importKey('jwk', k, k.kty === 'EC' ? { name: 'ECDSA', namedCurve: 'P-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+/* a phone's ECDSA signature is DER (two numbers); the crypto here wants them as 64 plain bytes */
+function derToRaw(d) {
+  const out = new Uint8Array(64); let o = 2; if (d[0] !== 0x30 || d[1] !== d.length - 2) throw new Error('der');
+  for (const at of [32, 64]) { if (d[o] !== 2) throw new Error('der'); const n = d[o + 1]; let v = d.slice(o + 2, o + 2 + n); if (!n || v.length !== n) throw new Error('der'); o += 2 + n; while (v.length > 32 && v[0] === 0) v = v.slice(1); if (v.length > 32) throw new Error('der'); out.set(v, at - v.length); }
+  if (o !== d.length) throw new Error('der'); return out;
+}
+const PKSAY = { bad: 'That did not work. Try again, or use a code.', none: 'That one was turned off. Use a code from a parent.', many: 'That is the most one person can have. Remove an old one first.', slow: 'Too many tries. Wait an hour, or use a code.' }, pkNo = (e, st) => json({ error: e, message: PKSAY[e] }, st || 400);
+/* the person a key belongs to, if they are still in the family */
+const pkName = async (db, mem) => { const r = await db.prepare("SELECT v FROM fld a WHERE id = ?1 AND f = 'n' AND NOT EXISTS (SELECT 1 FROM fld d WHERE d.id = a.id AND d.f = '_del' AND d.v = 'true')").bind(mem).first(); return r ? String(parse(r.v, '')) : null; };
+async function pkSignIn(request, env, op) {
+  const db = env.DB, url = new URL(request.url), s = await strikes(db, request, 'face'); if (s.n >= 120) return pkNo('slow', 429); await s.add();
+  if (op === 'face-go') return json({ ok: true, challenge: await pkChallenge(env, 'get', ''), rpId: url.hostname });
+  let b, row, count;
+  try {
+    b = await body(request, 20000); const cdj = pkBytes(b.cdj), ad = pkBytes(b.ad), sig = pkBytes(b.sig); pkBytes(b.id);
+    await pkClient(env, url, cdj, 'webauthn.get', 'get', ''); count = (await pkAuthData(ad, url)).count;
+    row = await db.prepare('SELECT id, mem, k, cnt FROM face WHERE id = ?1').bind(b.id).first(); if (!row || (await pkName(db, row.mem)) === null) return pkNo('none');
+    if (b.uh && new TextDecoder().decode(pkBytes(b.uh)) !== row.mem) throw new Error('user');
+    const k = parse(row.k), h = new Uint8Array(await crypto.subtle.digest('SHA-256', cdj)), data = new Uint8Array(ad.length + 32); data.set(ad); data.set(h, ad.length);
+    const good = await crypto.subtle.verify(k.kty === 'EC' ? { name: 'ECDSA', hash: 'SHA-256' } : 'RSASSA-PKCS1-v1_5', await pkImport(k), k.kty === 'EC' ? derToRaw(sig) : sig, data);
+    if (!good || ((count || row.cnt) && count <= row.cnt)) throw new Error('signature');   // a counter that does not grow means a copied key (Apple's stay at 0)
+  } catch (e) { return pkNo('bad'); }
+  if ((await db.prepare('SELECT COUNT(*) AS n FROM phone WHERE gone = 0').first()).n >= MAX_PHONES) return tooMany();
+  const r = await newPhone(db, row.mem, cleanName(b.device) || 'Phone');
+  /* still there? (it may have been turned off this very moment) */
+  if (!await db.prepare('UPDATE face SET cnt = ?2, last = ?3 WHERE id = ?1 RETURNING id').bind(row.id, count, Date.now()).first()) { await db.prepare('DELETE FROM phone WHERE id = ?1').bind(r.me.id).run(); return pkNo('none'); }
+  await db.prepare('INSERT OR IGNORE INTO facephone (face, phone) VALUES (?1, ?2)').bind(row.id, r.me.id).run(); return json(Object.assign(r, { face: true }));
+}
+/* a person's own keys: see, add, remove */
+async function faces(request, env, me, op, b) {
+  const db = env.DB, url = new URL(request.url), list = async () => (await db.prepare('SELECT id, name, at, last FROM face WHERE mem = ?1 ORDER BY at').bind(me.mem).all()).results || [];
+  if (op === 'face-list') return json({ ok: true, list: await list() });
+  if (op === 'face-del') { const id = String(b.id || ''); if (await db.prepare('DELETE FROM face WHERE id = ?1 AND mem = ?2 RETURNING id').bind(id, me.mem).first()) await db.prepare('DELETE FROM facephone WHERE face = ?1').bind(id).run(); return json({ ok: true, list: await list() }); }
+  const s = await strikes(db, request, 'faceadd'); if (s.n >= 40) return pkNo('slow', 429); await s.add(); const have = await list(); if (have.length >= MAX_PASSKEYS) return pkNo('many');
+  if (op === 'face-start') return json({ ok: true, challenge: await pkChallenge(env, 'create', me.id), rpId: url.hostname, uh: b64u(new TextEncoder().encode(me.mem)), name: (await pkName(db, me.mem)) || 'Family', have: have.map(p => p.id) });
+  if (op !== 'face-add') return json({ error: 'unknown' }, 404);
+  let id, k, count;
+  try {
+    const cdj = pkBytes(b.cdj), ao = pkBytes(b.ao); await pkClient(env, url, cdj, 'webauthn.create', 'create', me.id);
+    const m = cbor(ao, 0, 0)[0], ad = m instanceof Map && m.get('authData'); if (!(ad instanceof Uint8Array)) throw new Error('attestation');
+    const a = await pkAuthData(ad, url); if (!(a.flags & 0x40) || ad.length < 56) throw new Error('no key');
+    const n = (ad[53] << 8) | ad[54]; if (!n || n > 1023 || 55 + n >= ad.length) throw new Error('id');
+    id = b64u(ad.slice(55, 55 + n)); if (id !== b.id) throw new Error('id'); k = pkKey(cbor(ad, 55 + n, 0)[0]); await pkImport(k); count = a.count;
+  } catch (e) { return pkNo('bad'); }
+  if (!await db.prepare('INSERT INTO face (id, mem, k, cnt, name, at, last) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0) ON CONFLICT(id) DO NOTHING RETURNING id').bind(id, me.mem, JSON.stringify(k), count, cleanName(b.name) || 'Device', Date.now()).first()) return pkNo('bad');
+  await db.prepare('INSERT OR IGNORE INTO facephone (face, phone) VALUES (?1, ?2)').bind(id, me.id).run(); return json({ ok: true, list: await list() });
+}
+/* a phone a parent removed must not come back by itself: every key added on it or used from it goes too */
+const dropFaces = (db, phone) => [db.prepare('DELETE FROM face WHERE id IN (SELECT face FROM facephone WHERE phone = ?1)').bind(phone), db.prepare('DELETE FROM facephone WHERE face NOT IN (SELECT id FROM face)')];
+
 /* ---------- API ---------- */
 const phones = async (db, me) => ((await db.prepare('SELECT id, mem, dev, created, seen FROM phone WHERE gone = 0 ORDER BY created').all()).results || []).map(p => Object.assign(p, { me: p.id === me.id }));
 async function api(request, env, op) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   const db = env.DB; await ensure(db);
   if (op === 'join') return join(request, env);
+  if (op === 'face-go' || op === 'face-in') return pkSignIn(request, env, op);
   const me = await whoIs(request, env); if (me.err) return me.err;
   try {
     const b = await body(request, 2000000);
     if (op === 'sync') return json(await sync(env, me, b));
     if (op === 'leave') { await db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(me.id).run(); return json({ ok: true }); }
+    if (op.startsWith('face-')) return await faces(request, env, me, op, b);
     if (me.role !== 'parent') return json({ error: 'parents', message: 'Only a parent can do that.' }, 403);
     if (op.startsWith('cal-')) return await calendars(env, op, b, request);
     if (/^(mail|feed)-/.test(op)) return await mine(env, me, op, b, request);
@@ -576,7 +677,7 @@ async function api(request, env, op) {
       await db.prepare('INSERT INTO invite (code, mem, exp) VALUES (?1, ?2, ?3)').bind(await sha('inv:' + code), mem, exp).run();
       return json({ ok: true, code, exp });
     }
-    if (op === 'remove-phone') { await db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(String(b.id || '')).run(); return json({ ok: true, phones: await phones(db, me) }); }
+    if (op === 'remove-phone') { const id = String(b.id || ''); await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(id)].concat(dropFaces(db, id))); return json({ ok: true, phones: await phones(db, me) }); }
     return json({ error: 'unknown' }, 404);
   } catch (e) {
     const big = e && e.message === 'too_big';
