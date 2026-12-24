@@ -35,16 +35,11 @@
     /* everyone leaving within 10 minutes of that is part of it */
     return '<button class="next" data-ev="' + U.esc(best.x.key) + '"><small>' + (go ? (left <= 0 ? 'Time to leave' : 'Next, leave at') : 'Next, starts at') + '</small><span class="big">' + T.clock(w.t) + '</span><span class="in">' + (left <= 0 ? 'Now' : same || left < 180 ? 'In ' + T.mins(left) : T.rel(w.d)) + '</span><span class="wh">' + avs(best.x).replace(' many', '') + '<span>' + U.esc(names(best.x) + ': ' + M.title(best.x) + (p ? ' at ' + p.n : '')) + '</span></span>' + (dl ? '<span class="who2">' + dl.ic + ' ' + U.esc(dl.t) + '</span>' : '') + '</button>';
   }
-  function setup() {
-    if (!parent() || M.all('e').length) return '';
-    const steps = [['people', 'Add your family', 'Names, colours and cartoon looks', M.people().length > 1], ['places', 'Add your places', 'With how long the drive takes', M.all('p').length > 0], ['add', 'Add the first event', 'Then it shows here', false], ['phones', 'Add the other phones', 'Each one joins with a code', false]];
-    return '<div class="card"><h2>Getting started</h2><div class="list">' + steps.map((s, i) => '<button class="item' + (s[3] ? ' ok' : '') + '" data-step="' + s[0] + '"><span class="stepn">' + (s[3] ? '✓' : i + 1) + '</span><span class="l"><b>' + s[1] + '</b><small>' + s[2] + '</small></span><span class="r">›</span></button>').join('') + '</div></div>';
-  }
   function today() {
     const d = T.today(), list = M.on(d), tom = T.add(d, 1), later = M.on(tom);
-    return '<div class="dayh">' + T.name(d) + ' <span>' + T.md(d) + '</span></div>' + WG.drives.newsHtml() + next() + WG.cal.strip() + WG.drives.strip(d, tom) + setup() +
+    return '<div class="dayh">' + T.name(d) + ' <span>' + T.md(d) + '</span></div>' + WG.drives.newsHtml() + next() + WG.cal.strip() + WG.drives.strip(d, tom) + WG.start.html(true) +
       (list.length ? list.map(WG.drives.claimCard).join('') : '<p class="none">' + (M.all('e').length || !parent() ? 'Nothing on today.' : 'No events yet. Example: “Hockey practice, leave 4:55 pm”.') + '</p>') +
-      (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span></div>' + later.map(WG.drives.claimCard).join('') : '');
+      (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span></div>' + later.map(WG.drives.claimCard).join('') : '') + WG.start.html(false);
   }
   function week() {
     const a = T.add(T.today(), off * 7), days = Array.from({ length: 7 }, (_, i) => T.add(a, i));
@@ -54,7 +49,7 @@
   function bind(root) {
     WG.drives.bind(root); WG.cal.bindStrip();
     root.querySelectorAll('[data-ev]').forEach(b => { b.onclick = () => WG.events.detail(b.dataset.ev); });
-    root.querySelectorAll('[data-step]').forEach(b => { b.onclick = () => { const s = b.dataset.step; if (s === 'add') WG.events.add(); else WG.app.go('settings', s); }; });
+    WG.start.bind(root);
     const go = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { off = f(); WG.app.render(true); }; };
     go('wkP', () => off - 1); go('wkN', () => off + 1); go('wkT', () => 0);
   }

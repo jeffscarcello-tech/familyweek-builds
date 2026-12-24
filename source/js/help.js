@@ -10,6 +10,10 @@
       ['Which time does it use?', 'Manitoba time, even if the phone is somewhere else. Manitoba stopped changing its clocks in November 2026. If a phone\'s clock is an hour off, the app says so: update the phone\'s software.'],
       ['Does it work with no signal?', 'Yes. You see the last copy, and changes you make wait on the phone. They send by themselves when the signal is back.']
     ]],
+    ['setup', 'Setting up', [
+      ['What is left to set up?', 'New parents get a short list on Today: family, places, calendars, phones and the daily email. Each step ticks itself off. You can hide it and get it back here.', ['Show the list', 'today', 'setup'], 'P'],
+      ['Moving from another copy of the app', 'On the old one: Settings, <b>Backup</b>, <b>Save a backup file</b>. Here: Settings, <b>Backup</b>, <b>Restore from a file</b>. Then add calendars, phones and emails again. They are not in the file.', ['Open Backup', 'settings', 'backup'], 'P']
+    ]],
     ['events', 'Events', [
       ['Add an event', 'Tap <b>Add</b>, then who, what, the day, the time and the place. Tap <b>Add event</b>. Known places need no typing.', null, 'P'],
       ['An event that repeats', 'In Add, tap <b>Repeat, end time, note</b>, then Repeats every week: <b>Yes</b>. Pick the days, and a last date if there is one.', null, 'P'],
@@ -76,13 +80,13 @@
   const mine = q => !q[3] || q[3] === (A().parent() ? 'P' : 'K');
   function html() {
     return '<button class="btn" id="hpBack" style="margin-bottom:12px">‹ Back</button><div class="card"><h2>Help and FAQ</h2><input class="field" id="hpQ" type="search" placeholder="Search the answers" aria-label="Search the answers" autocomplete="off" value="' + U.esc(H.q) + '"><p class="dim" id="hpNone" role="status" hidden>No answers match. Try another word, or Report a problem in Settings.</p></div>' +
-      S.map(s => '<details class="card hsec" data-s="' + s[0] + '"' + (H.open === s[0] ? ' open' : '') + '><summary><h2>' + s[1] + '</h2></summary>' + s[2].filter(mine).map(q => '<details class="hq"><summary>' + q[0] + '</summary><div class="ha">' + q[1] + (q[2] ? '<p><button class="btn" data-go="' + q[2][1] + '" data-part="' + q[2][2] + '">' + q[2][0] + ' ›</button></p>' : '') + '</div></details>').join('') + '</details>').join('');
+      S.filter(s => s[2].some(mine)).map(s => '<details class="card hsec" data-s="' + s[0] + '"' + (H.open === s[0] ? ' open' : '') + '><summary><h2>' + s[1] + '</h2></summary>' + s[2].filter(mine).map(q => '<details class="hq"><summary>' + q[0] + '</summary><div class="ha">' + q[1] + (q[2] ? '<p><button class="btn" data-go="' + q[2][1] + '" data-part="' + q[2][2] + '">' + q[2][0] + ' ›</button></p>' : '') + '</div></details>').join('') + '</details>').join('');
   }
   function filter() {
     const w = H.q.trim().toLowerCase().split(/\s+/).filter(Boolean); let any = 0;
     $$('.hsec').forEach(sec => { let n = 0; $$('.hq', sec).forEach(d => { const hit = w.every(x => d.textContent.toLowerCase().includes(x)); d.hidden = !hit; if (hit) n++; d.open = !!w.length && hit; }); sec.hidden = !n; sec.open = w.length ? n > 0 : sec.dataset.s === H.open; any += n; });
     $('#hpNone').hidden = !!any;
   }
-  function mount() { $('#hpBack').onclick = () => A().go(H.from); const q = $('#hpQ'); q.oninput = () => { H.q = q.value; filter(); }; $$('[data-go]').forEach(b => { b.onclick = () => A().go(b.dataset.go, b.dataset.part); }); }
+  function mount() { $('#hpBack').onclick = () => A().go(H.from); const q = $('#hpQ'); q.oninput = () => { H.q = q.value; filter(); }; $$('[data-go]').forEach(b => { b.onclick = () => (b.dataset.part === 'setup' ? WG.start.again() : A().go(b.dataset.go, b.dataset.part)); }); }
   WG.help = { html, mount, open(from) { H.from = from; H.q = ''; H.open = TAB[from] || null; A().go('help'); }, sections: () => S };
 })();

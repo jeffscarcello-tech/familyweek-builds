@@ -48,6 +48,7 @@
   const bodyHtml = () => (view === 'settings' ? settingsHtml() : view === 'help' ? WG.help.html() : bar() + (view === 'week' ? WG.days.week() : view === 'drives' ? WG.drives.html() : WG.days.today()));
   let drawn = '';
   function render(top) {
+    if (top) WG.start.stale();
     const app = $('#app'), id = view + (view === 'settings' ? SG : ''), om = $('#main'), keep = !top && om && render.id === id ? om.scrollTop : 0;
     if (!st.key) { render.id = ''; drawn = ''; app.innerHTML = joinHtml(); return bindJoin(); }
     if (!st.me || !st.me.role) { drawn = ''; app.innerHTML = '<div class="main"><div class="logo">' + logo() + h1 + '<p role="status">' + (WG.sync.state === 'off' ? 'No signal. It opens by itself when you are back online.' : 'Getting the schedule…') + '</p></div></div>'; return; }
@@ -68,13 +69,13 @@
   let anyway = false;
   function joinHtml() {
     const head = '<div class="main"><div class="logo">' + logo() + h1 + '<p>Who is where, and when to leave.</p></div>' + (TEST ? '<div class="sync">' + TESTBAR + '</div>' : '') + (st.note ? '<div class="sync" role="status">' + esc(st.note) + '</div>' : '');
-    if (iosTab() && !anyway) return head + '<div class="card"><h2>First, put it on your Home Screen</h2><ol class="steps"><li>Tap Share in Safari (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from there and type your code.</li></ol><p class="dim sm">A code works once, so save it for the Home Screen app.</p></div><button class="btn" id="jnAny">Use it here in Safari instead</button></div>';
+    if (iosTab() && !anyway) return head + '<div class="card"><h2>First, put it on your Home Screen</h2><ol class="steps"><li>Tap Share in Safari (the square with an arrow). Can\'t see it? Tap <b>•••</b> first.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from there and type your code.</li></ol><p class="dim sm">A code works once, so save it for the Home Screen app.</p></div><button class="btn" id="jnAny">Use it here in Safari instead</button></div>';
     return head + '<div class="card"><label for="jnCode" style="margin-top:0">Your code</label><input class="field codein" id="jnCode" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"><div id="jnNameBox" hidden><label for="jnName">Your first name</label><input class="field" id="jnName" maxlength="30" autocomplete="given-name"></div><div class="err" id="jnErr" role="alert"></div><button class="btn pri" id="jnGo">' + (pc() ? 'Connect this computer' : 'Connect this phone') + '</button>' + WG.face.button() + (pc() ? '<h2 style="margin-top:18px">Where do I get a code?</h2><ol class="steps"><li>Open Who\'s Got Who on a parent\'s phone.</li><li>Go to Settings, <b>Phones</b>, <b>Add a phone</b>.</li><li>Tap your own name, then type the code here.</li></ol><p class="dim sm">It works once. Only use a computer you trust.</p>' : '<p class="dim sm">A parent makes the code in Settings, Phones. It works once.</p>') + '</div></div>';
   }
   function bindJoin() {
     if ($('#jnAny')) { $('#jnAny').onclick = () => { anyway = true; render(); }; return; }
     const e = $('#jnErr'), b = $('#jnGo'), box = $('#jnNameBox');
-    const enter = r => { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, key: r.key, me: r.me }); M.load(null); view = 'today'; save(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); return WG.sync.run().then(() => WG.face.offer(r)); };
+    const enter = r => { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, setup: 1, key: r.key, me: r.me }); M.load(null); view = 'today'; save(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); return WG.sync.run().then(() => WG.face.offer(r)); };
     WG.face.bind(enter);
     b.onclick = () => {
       const code = $('#jnCode').value.trim(), name = $('#jnName').value.trim(); if (!code) { e.textContent = 'Type your code'; return; } if (!box.hidden && !name) { e.textContent = 'Type your first name'; return; }
