@@ -119,6 +119,8 @@
   }
   function restore(text) {
     let b; try { b = JSON.parse(text); } catch (e) {} if (!b || b.app !== 'whosgotwho' || !b.data || typeof b.data !== 'object') return toast('That is not a Who\'s Got Who backup');
+    /* a family moving to a new site: the person using this phone was made again by joining, under another id. In the file they become this one, so nobody is there twice. */
+    const nm = o => String((o && o.n) || '').trim().toLowerCase(), I = M.get(st.me.mem), old = !b.data[st.me.mem] && I && Object.keys(b.data).filter(i => /^m_[A-Za-z0-9]{1,24}$/.test(i) && !M.get(i) && !(b.data[i] || {})._del && nm(b.data[i]) === nm(I)); if (old && old.length === 1) b.data = JSON.parse(JSON.stringify(b.data).split(old[0]).join(st.me.mem));
     const ids = Object.keys(b.data).filter(i => /^[mpeonsdik]_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/.test(i) && b.data[i] && typeof b.data[i] === 'object'), n = k => ids.filter(i => i[0] === k).length, w = T.wall(+b.at || 0);
     sheet('<h3>Restore this backup?</h3><p>From ' + T.short(w.d) + ' at ' + T.clock(w.t) + ': ' + U.n(n('m'), 'person', 'people') + ', ' + U.n(n('p'), 'place') + ' and ' + U.n(n('e'), 'event') + ', with drivers and packing.</p><p class="dim">Those go back to how they were, on every phone. Anything added since stays.</p><div class="row"><button class="btn" id="rsNo">Cancel</button><button class="btn pri" id="rsOk">Restore</button></div>');
     $('#rsNo').onclick = closeSheet; $('#rsOk').onclick = () => { ids.forEach(i => { const o = Object.assign({}, b.data[i], { _del: false }); if (i === st.me.mem) o.role = 'parent'; M.put(i, o); }); closeSheet(); render(); toast('Restored'); };

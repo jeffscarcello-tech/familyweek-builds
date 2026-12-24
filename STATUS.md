@@ -5,7 +5,7 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t7` (0.6 test), Worker `l7` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t8` (0.7 test), Worker `l7` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
 | Live site | not made yet | | Jeff said yes on December 24, 2026, see below |
 
@@ -14,9 +14,11 @@ Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t8` or later, Worker `l8`, updater `u2`.
+App `dec..-t9` or later, Worker `l8`, updater `u2`.
 
 ## Done
+**`dec24-t8`, moving to a new site:** Restore now joins you to yourself. On a new site the person who joined first has a new id; a backup from the old site used to add them a second time and leave their drives behind. 4,432 local checks.
+
 **`dec24-t7`, Face ID:** connect again without a code (Face ID, Touch ID, fingerprint, Windows Hello). Offered once after joining, and in Settings. Removing a phone turns off every key added on it or used from it. 4,414 local checks and 6 for updater `u2`, with a virtual Face ID; the real site refuses made-up answers.
 Not tested: a real face or finger, Windows Hello on a real computer, keys of the RS256 kind (some Windows computers).
 
@@ -41,7 +43,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 ## Waiting on Jeff
 - Pick Evening before in Settings, Emails and my calendar, and check that the 9:00 pm email comes. Try the calendar link.
 - Try Face ID on the iPhone.
-- Let the setup of the live site go on (a lookup in Cloudflare was blocked by the session's permission rules).
+- The live site: the Cloudflare lookup (names, databases, addresses, record counts) was blocked twice by the session's permission rules. Not worked around. Jeff can look for `whosgotwho` in the Cloudflare dashboard himself.
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
 ## To ask for later
@@ -50,7 +52,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 ## Plan for the live site
 1. Look first: are the names and the address free, and what do the other apps' addresses look like (to compare afterwards)?
 2. Database, Worker (byte-identical to the tested one, new secrets, `MAIL_ONLY_TO` = `anyone`, timer `*/15 * * * *`), address, then updater `u2`, then the build in `live/`.
-3. Copy tables `fld`, `src` and `srcev` from test. Not `phone`, `invite`, `mailset`, `mailed`, `feed`, `face`: phones join again. Keep the calendar rows so events, drivers and packing stay matched and nothing doubles. A league calendar works at once. A pasted link is locked with the test site's key, so it needs **Replace link** once.
+3. Jeff moves the records without anyone reading the test database: Backup on the test site, join the live site with the setup code and the same first name, Restore there, then add both calendars again. Tested in `move.test.mjs`: nobody twice, no event twice, drivers and notes stay. Calendars must be added again (a backup holds no links).
 4. The test app should say it is the test site from then on, so nobody edits the old copy. Jeff turns off his emails there.
 
 ## Know this
