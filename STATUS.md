@@ -5,7 +5,7 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t11` (1.2), Worker `l7` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t11` (1.2), Worker `l8` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
 | Live site | https://whosgotwho.shotpulse.app | app `dec24-t10` (1.1), Worker `l7` | `/api/health` |
 
@@ -14,7 +14,7 @@ Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t12` or later, Worker `l8`, updater `u2`.
+App `dec..-t12` or later, Worker `l9`, updater `u3`.
 
 ## Done
 **`dec24-t11`, version 1.2, needs Worker `l8`:** privacy check. Removing a lost phone also stops unused join codes and can cancel that person's calendar link. One damaged value in a record no longer stops the app from opening (every field is checked in `js/model.js`, `FIT`). Hostile text tested on every screen, in emails and calendars. 4,660 local checks.
