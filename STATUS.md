@@ -5,18 +5,21 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t6` (0.5 test), Worker `l6` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t7` (0.6 test), Worker `l7` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
-| Live site | none yet | | needs Jeff's yes |
+| Live site | not made yet | | Jeff said yes on December 24, 2026, see below |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t7` or later, Worker `l7`, updater `u2`.
+App `dec..-t8` or later, Worker `l8`, updater `u2`.
 
 ## Done
+**`dec24-t7`, Face ID:** connect again without a code (Face ID, Touch ID, fingerprint, Windows Hello). Offered once after joining, and in Settings. Removing a phone turns off every key added on it or used from it. 4,414 local checks and 6 for updater `u2`, with a virtual Face ID; the real site refuses made-up answers.
+Not tested: a real face or finger, Windows Hello on a real computer, keys of the RS256 kind (some Windows computers).
+
 **`dec24-t6`, from Jeff's first use:** the daily email can come the evening before (5:00 to 10:00 pm, starts at 9:00 pm) or that morning; the join page speaks of a computer on a computer and says where the code comes from. Jeff's own confirmation and test emails arrived. 4,297 local checks, including updating from the real `dec23-t5`.
 Not tested: a real 9:00 pm email, a real iPhone.
 
@@ -37,11 +40,18 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 
 ## Waiting on Jeff
 - Pick Evening before in Settings, Emails and my calendar, and check that the 9:00 pm email comes. Try the calendar link.
-- After a few days of use: say yes to a live site.
+- Try Face ID on the iPhone.
+- Let the setup of the live site go on (a lookup in Cloudflare was blocked by the session's permission rules).
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
 ## To ask for later
-- Anything live: Worker and database `whosgotwho`, address `whosgotwho.shotpulse.app`, its own email key, and moving the family's data over. Until then the second parent cannot get emails.
+- Nothing. Jeff said yes to the live site: Worker and database `whosgotwho`, address `whosgotwho.shotpulse.app`, its own send-only email key, updater `u2` with `LIVE_DB`, and a copy of the family's records.
+
+## Plan for the live site
+1. Look first: are the names and the address free, and what do the other apps' addresses look like (to compare afterwards)?
+2. Database, Worker (byte-identical to the tested one, new secrets, `MAIL_ONLY_TO` = `anyone`, timer `*/15 * * * *`), address, then updater `u2`, then the build in `live/`.
+3. Copy tables `fld`, `src` and `srcev` from test. Not `phone`, `invite`, `mailset`, `mailed`, `feed`, `face`: phones join again. Keep the calendar rows so events, drivers and packing stay matched and nothing doubles. A league calendar works at once. A pasted link is locked with the test site's key, so it needs **Replace link** once.
+4. The test app should say it is the test site from then on, so nobody edits the old copy. Jeff turns off his emails there.
 
 ## Know this
 - Manitoba no longer changes its clocks (since November 1, 2026, UTC-5 all year).
