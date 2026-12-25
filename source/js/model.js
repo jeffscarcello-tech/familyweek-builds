@@ -78,11 +78,13 @@
 
   /* ---------- leave-by: start, minus arrive-early, minus the drive ---------- */
   const early = sp => { const s = get('s_main'), v = s && s.early && s.early[sp]; return v != null ? v : (SPORTS.find(x => x[0] === sp) || SPORTS[SPORTS.length - 1])[3]; };
+  /* slow roads on one day: minutes added each way. Kept as s_slowYYYYMMDD { early: { slow } }, a shape every phone and server since stage 1 accepts. */
+  const slowId = d => 's_slow' + d.replace(/-/g, ''), slow = d => { const s = get(slowId(d)), v = s && s.early && s.early.slow; return v > 0 ? Math.min(v, 120) : 0; }, setSlow = (d, n) => put(slowId(d), { early: { slow: n } });
   function times(x) {
     if (!x.s) return { why: x.tbd ? 'tbd' : 'all' };
     const start = T.at(x.d, x.s), ea = away(x) ? 0 : x.early != null ? x.early : early(x.sp), arrive = start - ea * 60000, p = x.p && get(x.p);
     let end = x.e ? T.at(x.d, x.e) : null; if (end != null && end <= start) end = T.at(T.add(x.d, 1), x.e);   // ends after midnight
-    const o = { start, arrive, early: ea, end, drive: p && p.m != null ? p.m : null }; if (!p) o.why = 'place'; else if (p.m == null) o.why = 'drive'; else o.leave = arrive - p.m * 60000;
+    const o = { start, arrive, early: ea, end, slow: p && p.m > 0 ? slow(x.d) : 0, drive: null }; if (!p) o.why = 'place'; else if (p.m == null) o.why = 'drive'; else { o.drive = p.m + o.slow; o.leave = arrive - o.drive * 60000; }
     return o;
   }
   const over = x => { const n = T.now(); if (!x.s) return x.end < T.today(); const t = times(x); return (t.end || t.start + 2 * 3600000) < n; };
@@ -189,7 +191,7 @@
     carry, place, /* maybe the same game twice, and nobody has said it is two: not a clash */
     asked: (a, b) => [[a, b], [b, a]].some(k => { const f = get('f_' + k[0]), v = f && f.v; return !!v && v.like === 'e_' + k[1] && !(get('z_' + k[0]) || {}).no; }),
     aliases: id => all('p').filter(p => p.as === id),
-    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, away, create, edit, remove, deleted, callOff, pack, slots,
+    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, slow, setSlow, over, title, away, create, edit, remove, deleted, callOff, pack, slots,
     sport: k => SPORTS.find(s => s[0] === k) || SPORTS[SPORTS.length - 1],
     people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
     color: m => COLORS[((m && +m.c) || 0) % COLORS.length],

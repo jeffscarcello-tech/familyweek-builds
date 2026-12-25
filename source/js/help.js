@@ -8,6 +8,7 @@
       ['How is the leave time worked out?', 'Start time, less how early you like to be there, less the drive. A 6:00 pm practice, 45 min early, with a 20 min drive means leave at 4:55 pm.'],
       ['Why is there no leave time on an event?', 'It has no place, the place has no drive time, or the time is still TBD. Tap the event to see which.'],
       ['Which time does it use?', 'Manitoba time, even if the phone is somewhere else. Manitoba stopped changing its clocks in November 2026. If a phone\'s clock is an hour off, the app says so: update the phone\'s software.'],
+      ['It snowed. Can everyone leave earlier?', 'On Today, tap <b>Slow roads?</b> at the bottom. Pick how many minutes to add to every drive today or tomorrow. All leave times change, on every phone and in emails sent after that. Clashes are checked again too. It ends by itself after that day.', null, 'P'],
       ['Does it work with no signal?', 'Yes. You see the last copy, and changes you make wait on the phone. They send by themselves when the signal is back.']
     ]],
     ['setup', 'Setting up', [

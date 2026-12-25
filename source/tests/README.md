@@ -10,6 +10,7 @@
 - `mail.test.mjs`: address codes, morning, night-before and Sunday emails, once only, mail trouble, turning off, the calendar file and cancelled links. The mail service is made up: no test can send a real email.
 - `browser/mail.test.mjs`: the same on the screens.
 - `browser/hostile.test.mjs`: names, notes, calendars and backups full of HTML never become part of a page or an email.
+- `browser/roads.test.mjs`: Slow roads. The rules are in `duty.test.mjs`, the emails in `mail.test.mjs`.
 - `browser/tally.test.mjs`: Who does the driving, what counts as one drive.
 - `browser/find.test.mjs`: Find, coming up and earlier.
 - `browser/another.test.mjs`: Add another, and the games of a tournament.

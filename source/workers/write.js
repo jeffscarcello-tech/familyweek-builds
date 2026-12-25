@@ -12,7 +12,7 @@
   const big = x => { if (x.x) return ['', 'Called off']; if (x.all) return ['', 'All day']; if (x.tbd) return ['', 'Time TBD']; if (M.away(x)) return ['', T.clock(x.s) + (x.e ? ' to ' + T.clock(x.e) : '')]; const t = M.times(x); return t.leave != null ? ['Leave', clk(x, t.leave)] : ['Starts', T.clock(x.s)]; };
   function facts(x) {
     const t = M.times(x), l = []; if (x.all && x.end > x.d) l.push(T.short(x.d) + ' to ' + T.short(x.end));
-    if (x.x && x.s) l.push('Was at ' + T.clock(x.s)); else if (x.s && t.leave != null) l.push((t.early ? 'Be there ' + clk(x, t.arrive) + ' · ' : '') + 'Starts ' + T.clock(x.s)); if (place(x)) l.push(place(x)); return l;
+    if (x.x && x.s) l.push('Was at ' + T.clock(x.s)); else if (x.s && t.leave != null) l.push((t.early ? 'Be there ' + clk(x, t.arrive) + ' · ' : '') + 'Starts ' + T.clock(x.s)); if (place(x)) l.push(place(x)); if (t.slow && !x.x && t.leave != null) l.push(T.mins(t.slow) + ' added for slow roads'); return l;
   }
   const about = x => names(x) + ', ' + M.title(x) + (x.s ? ' at ' + T.clock(x.s) : x.tbd ? ', time TBD' : ', all day');
   /* what still has to be sorted out, one line each */

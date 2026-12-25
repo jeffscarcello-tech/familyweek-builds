@@ -6,7 +6,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), out = process.env.WG_
 const v = JSON.parse(fs.readFileSync(path.join(here, 'version.json'), 'utf8')), build = process.env.WG_BUILD || v.build, label = v.label;   // the override is for tests only
 if (!/^[A-Za-z0-9._-]{3,40}$/.test(build)) throw new Error('bad build name'); if (/['"]/.test(label)) throw new Error('no quotes in label');
 const sub = t => t.replaceAll('__BUILD__', build).replaceAll('__LABEL__', label), read = f => fs.readFileSync(path.join(here, f), 'utf8');
-const MODULES = ['util', 'time', 'model', 'duty', 'chg', 'sync', 'avatar', 'people', 'events', 'start', 'days', 'drives', 'tally', 'send', 'find', 'bin', 'cal', 'mail', 'face', 'help', 'app'];
+const MODULES = ['util', 'time', 'model', 'duty', 'chg', 'sync', 'avatar', 'people', 'events', 'start', 'days', 'drives', 'tally', 'roads', 'send', 'find', 'bin', 'cal', 'mail', 'face', 'help', 'app'];
 /* text size (Settings, Look): sizes up to 26px grow with --ts, which is 1 unless Large or Largest is chosen */
 const grow = t => t.replace(/font-size:(\d+(?:\.\d+)?)px/g, (m, n) => (+n <= 26 ? 'font-size:calc(' + n + 'px*var(--ts,1))' : m)).replace(/font-size:min\((\d+)px,([\d.]+)vw\)/g, 'font-size:min($1px,$2vw)');
 const js = grow(MODULES.map(m => read('js/' + m + '.js')).join('\n')); if (/<\/script/i.test(js)) throw new Error('script end tag inside js'); new Function(js);

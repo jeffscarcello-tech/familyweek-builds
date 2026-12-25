@@ -22,6 +22,7 @@
     if (x.all && x.end > x.d) a.push(T.short(x.d) + ' to ' + T.short(x.end));
     if (x.s && t.leave != null) a.push((t.early ? 'Be there ' + T.clock(T.wall(t.arrive).t) + ' · ' : '') + 'Starts ' + T.clock(x.s));
     else if (x.s && parent() && !x.x) a.push(t.why === 'place' ? 'Add a place to see when to leave' : 'Add drive time to see when to leave');
+    if (t.slow && !x.x && !M.over(x)) a.push('❄️ ' + T.mins(t.slow) + ' added for slow roads');
     if (x.note) a.push('📝 ' + x.note);
     return a;
   }
@@ -41,9 +42,9 @@
   }
   function today() {
     const d = T.today(), list = M.on(d), tom = T.add(d, 1), later = M.on(tom);
-    return '<div class="dayh">' + T.name(d) + ' <span>' + T.md(d) + '</span>' + WG.send.dayBtn(d) + '</div>' + WG.drives.newsHtml() + next() + WG.send.strip() + WG.cal.strip() + WG.drives.strip(d, tom) + WG.start.html(true) +
+    return '<div class="dayh">' + T.name(d) + ' <span>' + T.md(d) + '</span>' + WG.send.dayBtn(d) + '</div>' + WG.drives.newsHtml() + next() + WG.roads.strip() + WG.send.strip() + WG.cal.strip() + WG.drives.strip(d, tom) + WG.start.html(true) +
       (list.length ? list.map(WG.drives.claimCard).join('') : '<p class="none">' + (M.all('e').length || !parent() ? 'Nothing on today.' : 'No events yet. Example: “Hockey practice, leave 4:55 pm”.') + '</p>') +
-      (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span>' + WG.send.dayBtn(tom) + '</div>' + later.map(WG.drives.claimCard).join('') : '') + WG.start.html(false);
+      (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span>' + WG.send.dayBtn(tom) + '</div>' + later.map(WG.drives.claimCard).join('') : '') + WG.roads.btn() + WG.start.html(false);
   }
   const only = l => (who ? l.filter(x => x.who.indexOf(who) >= 0) : l), press = on => ' aria-pressed="' + !!on + '"';
   function picks() {
@@ -68,7 +69,7 @@
   function bind(root) {
     WG.drives.bind(root); WG.cal.bindStrip(); WG.send.bindStrip(); WG.send.bindDays(root);
     root.querySelectorAll('[data-ev]').forEach(b => { b.onclick = () => WG.events.detail(b.dataset.ev); });
-    WG.start.bind(root); WG.find.bind();
+    WG.start.bind(root); WG.find.bind(); WG.roads.bind();
     const go = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { off = f(); WG.app.render(true); }; };
     go('wkP', () => off - 1); go('wkN', () => off + 1); go('wkT', () => 0);
     root.querySelectorAll('[data-pf]').forEach(b => { b.onclick = () => { who = b.dataset.pf || null; many = STEP; again('[data-pf="' + b.dataset.pf + '"]'); }; });
