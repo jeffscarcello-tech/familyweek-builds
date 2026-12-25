@@ -7,14 +7,14 @@ Last updated December 24, 2026.
 |---|---|---|---|
 | Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t24` (2.5), Worker `l11` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t23` (2.4, same file as the test site), Worker `l11` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec24-t24` (2.5, same file as the test site), Worker `l11` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t24` or later, Worker `l12`, updater `u3`.
+App `dec..-t25` or later, Worker `l12`, updater `u3`.
 
 ## Done
 **`dec24-t24`, version 2.5, Worker `l11` (not changed):** Layout check of every screen and pop-up (`tests/browser/screens.test.mjs`, `layout-check.mjs`). Pop-ups have their own title bar (`#shHd`, `#shT`), so nothing scrolls under the X. The new-version banner pushes the top bar down (`--bh`) instead of covering it. Bigger hour buttons and no cut-off words on 320 px phones, long names break at the hyphen, a gap above Take someone along. Chromium only: not looked at on a real iPhone. A one-line box still scrolls sideways when what is typed is longer than it (allowed in the check).
