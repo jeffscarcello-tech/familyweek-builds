@@ -29,6 +29,7 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 `source/run-tests.sh` builds and runs everything, about a minute. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
 
 ## Recent changes
+- December 25, 2026: `dec24-t23` (2.4) and Worker l11, test site. Take someone along: another kid in the car, with the extra minutes.
 - December 25, 2026: `dec24-t22` (2.3), app only, on test and live. Print this week, with a small PDF writer (`js/fridge.js`).
 - December 24, 2026: `dec24-t21` (2.2) and Worker l10, on test and live. Slow roads (`js/roads.js`, `js/model.js`, `workers/write.js`).
 - December 24, 2026: `dec24-t20` (2.1), app only, on test and live. Who does the driving (`js/tally.js`).

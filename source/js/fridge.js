@@ -31,7 +31,7 @@
       const t = M.times(x), p = x.p && M.get(x.p), aw = M.away(x), q = aw ? '' : D.need(x), w = aw ? null : D.words(x), o = { bar: x.who.map(m => M.get(m)).filter(Boolean).map(m => M.color(m)), name: WG.days.names(x) + ': ' + M.title(x), lab: '', time: '', sub: [], drv: '', blank: '' };
       if (x.all) o.time = 'All day'; else if (x.tbd) o.time = 'Time TBD'; else if (aw) { o.lab = 'From'; o.time = T.clock(x.s); if (x.e) o.sub.push('Until ' + T.clock(x.e)); } else if (t.leave != null && t.drive > 0) { o.lab = 'Leave'; o.time = WG.days.leaveText(x, t.leave); } else { o.lab = 'Starts'; o.time = T.clock(x.s); }
       if (x.all && x.end > x.d) o.sub.push(T.short(x.d) + ' to ' + T.short(x.end)); if (o.lab === 'Leave') o.sub.push((t.early ? 'Be there ' + T.clock(T.wall(t.arrive).t) + ', starts ' : 'Starts ') + T.clock(x.s)); else if (!aw && x.s && t.early) o.sub.push('Be there ' + T.clock(T.wall(t.arrive).t));
-      if (p) o.sub.push(p.n); if (notes && x.note) o.sub.push('Note: ' + x.note);
+      if (p) o.sub.push(p.n); if (D.kin(x)) o.sub.push(D.kin(x)); if (notes && x.note) o.sub.push('Note: ' + x.note);
       if (q === 'both') o.blank = 'Driver'; else { if (w && w.ic === '🚗') o.drv = w.t; if (q) o.blank = q === 'home' ? 'Home' : 'There'; } return o; }) }));
   }
   const head = a => T.md(a) + ' to ' + T.md(T.add(a, 6)), stamp = () => { const w = T.wall(T.now()); return 'Made ' + T.short(w.d) + ', ' + T.clock(w.t) + '. Times can change, so check the app.'; };

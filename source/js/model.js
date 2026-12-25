@@ -17,8 +17,9 @@
   const when = v => { if (!isO(v) || !day(v.d)) return undefined; const s = hm(v.s); return lean(Object.assign({}, v, { s, e: hm(v.e), end: day(v.end), tbd: v.tbd || (!v.all && !s) || undefined })); };
   const rep = v => { if (!isO(v) || !isO(v.days)) return undefined; const days = {}; Object.keys(v.days).forEach(l => { const n = v.days[l]; if (/^[a-z]$/.test(l) && Number.isInteger(n) && n >= 0 && n <= 6) days[l] = n; }); return Object.keys(days).length ? lean(Object.assign({}, v, { days, until: day(v.until), one: day(v.one) })) : undefined; };
   const drv = v => (isO(v) ? v : undefined), whole = v => (isO(v) ? lean(Object.keys(v).reduce((o, k) => { o[k] = mins(v[k]); return o; }, {})) : undefined);
+  const kin = v => (isO(v) ? { n: (list(v.n) || []).map(t => t.trim().slice(0, 30)).filter((t, i, l) => t && l.indexOf(t) === i).slice(0, 6), m: Math.min(mins(v.m) || 0, 120) } : undefined);   // others taken along: names, and minutes more each way
   const FIT = { m: { n: text, role: text, look: drv, sports: list }, p: { n: text, a: text, as: text, m: mins }, e: { t: text, sp: text, kd: text, p: text, root: text, who: list, early: mins, when, rep }, o: { t: text, sp: text, kd: text, p: text, early: mins, when },
-    n: { t: text }, s: { early: whole }, d: { a: drv, b: drv, all: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], drv(q[2]) || null, drv(q[3]) || null]) : undefined) }, i: { t: text, sp: text, k: text } };
+    n: { t: text }, s: { early: whole }, d: { a: drv, b: drv, with: kin, withs: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], kin(q[2]) || null]) : undefined), all: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], drv(q[2]) || null, drv(q[3]) || null]) : undefined) }, i: { t: text, sp: text, k: text } };
   const fit = (id, f, v) => { const c = v != null && FIT[id[0]] && FIT[id[0]][f]; return c ? c(v) : v; };
   function get(id) {
     if (memo[id] !== undefined) return memo[id];
@@ -80,11 +81,17 @@
   const early = sp => { const s = get('s_main'), v = s && s.early && s.early[sp]; return v != null ? v : (SPORTS.find(x => x[0] === sp) || SPORTS[SPORTS.length - 1])[3]; };
   /* slow roads on one day: minutes added each way. Kept as s_slowYYYYMMDD { early: { slow } }, a shape every phone and server since stage 1 accepts. */
   const slowId = d => 's_slow' + d.replace(/-/g, ''), slow = d => { const s = get(slowId(d)), v = s && s.early && s.early.slow; return v > 0 ? Math.min(v, 120) : 0; }, setSlow = (d, n) => put(slowId(d), { early: { slow: n } });
+  /* Somebody else's kid in our car. d_<date> { with: { n: [names], m: minutes more } }, or for every week d_<event> { withs: [[from, letter, {n, m}]] }.
+     go, home: the legs our family drives. On a ride with somebody else we take nobody along. */
+  function along(x) {
+    if (away(x)) return null; const p = x.key.split('_'), r = get('d_' + x.key) || {}, up = (x.rep && get('d_' + p[0])) || {}, last = l => (l || []).filter(q => q[1] === (p[2] || 'a') && q[0] <= x.od).pop() || [], w = r.with || last(up.withs)[2]; if (!w || !w.n.length) return null;
+    const s = last(up.all), a = r.a || s[2], b = r.b || (r.a ? null : s[3]), ours = l => !(l && (l.r || l.n)), go = ours(a), home = a && a.n ? false : b && !b.same ? ours(b) : go; return go || home ? { n: w.n, m: w.m, go, home, own: !!r.with } : null;
+  }
   function times(x) {
     if (!x.s) return { why: x.tbd ? 'tbd' : 'all' };
     const start = T.at(x.d, x.s), ea = away(x) ? 0 : x.early != null ? x.early : early(x.sp), arrive = start - ea * 60000, p = x.p && get(x.p);
     let end = x.e ? T.at(x.d, x.e) : null; if (end != null && end <= start) end = T.at(T.add(x.d, 1), x.e);   // ends after midnight
-    const o = { start, arrive, early: ea, end, slow: p && p.m > 0 ? slow(x.d) : 0, drive: null }; if (!p) o.why = 'place'; else if (p.m == null) o.why = 'drive'; else { o.drive = p.m + o.slow; o.leave = arrive - o.drive * 60000; }
+    const o = { start, arrive, early: ea, end, slow: p && p.m > 0 ? slow(x.d) : 0, drive: null, pick: 0, back: 0 }, w = p && p.m > 0 && along(x); if (w) { o.pick = w.go ? w.m : 0; o.back = w.home ? w.m : 0; } if (!p) o.why = 'place'; else if (p.m == null) o.why = 'drive'; else { o.drive = p.m + o.slow; o.leave = arrive - (o.drive + o.pick) * 60000; }
     return o;
   }
   const over = x => { const n = T.now(); if (!x.s) return x.end < T.today(); const t = times(x); return (t.end || t.start + 2 * 3600000) < n; };
@@ -109,7 +116,7 @@
   }
   /* a date that becomes another event brings its driver, packing ticks and extras along */
   function carry(from, to) {
-    ['d', 'k'].forEach(k => { const c = Object.assign({}, get(k + '_' + from)); delete c.id; delete c.all; if (Object.keys(c).length) put(k + '_' + to, c); });
+    ['d', 'k'].forEach(k => { const c = Object.assign({}, get(k + '_' + from)); delete c.id; delete c.all; delete c.withs; if (Object.keys(c).length) put(k + '_' + to, c); });
     all('i').forEach(i => { if (i.k === from) put(i.id, { k: to }); });
   }
   const newRep = (e, days, until) => { const r = { days: letters(e.rep && e.rep.days, days) }; if (until) r.until = until; if (e.rep && e.rep.one) r.one = e.rep.one; return r; };
@@ -122,7 +129,7 @@
     return s;
   }
   /* a date that leaves its repeat takes the every-week driver with it */
-  const standing = (x, to) => { const p = x.key.split('_'), s = ((get('d_' + p[0]) || {}).all || []).filter(q => q[1] === (p[2] || 'a') && q[0] <= x.od).pop(); if (s) put('d_' + to, { a: s[2], b: s[3] }); };
+  const standing = (x, to) => { const p = x.key.split('_'), s = ((get('d_' + p[0]) || {}).all || []).filter(q => q[1] === (p[2] || 'a') && q[0] <= x.od).pop(); if (s) put('d_' + to, { a: s[2], b: s[3] }); const w = ((get('d_' + p[0]) || {}).withs || []).filter(q => q[1] === (p[2] || 'a') && q[0] <= x.od).pop(); if (w && w[2] && !(get('d_' + x.key) || {}).with) put('d_' + to, { with: w[2] }); };
   function edit(x, f, scope) {
     const e = get(x.ev), ch = {}; if (!e) return x.key;
     EV.forEach(k => { if (k === 'rep' || k === 'when' || f[k] === undefined) return; const was = k === 'who' ? e.who : k === 'early' ? (x.early === undefined ? null : x.early) : x[k]; if (!U.same(was, f[k])) ch[k] = f[k]; });
@@ -157,7 +164,7 @@
       const ne = get(id), at = compact(T.monday(x.od)); ids('o').concat(ids('n')).forEach(i => { const p = i.split('_'); if (p[1] !== root_(e) || (p[2] || compact(e.rep.one || '')) < at) return; const c = Object.assign({}, get(i)); delete c.id; if (Object.keys(c).length) put(i[0] + '_' + root_(ne) + '_' + (p[2] ? p[2] + '_' + p[3] : compact(e.rep.one) + '_a'), c); });
       const nk = k => { const p = k.split('_'); return p[0] === root_(e) && (p[1] || compact(e.rep.one || '')) >= at ? root_(ne) + '_' + (p[1] ? p[1] + '_' + p[2] : compact(e.rep.one) + '_a') : null; }, done = {};
       ids('d').concat(ids('k')).map(i => i.slice(2)).concat(all('i').map(i => i.k || '')).forEach(k => { const t = nk(k); if (t && !done[k]) { done[k] = 1; carry(k, t); } });
-      const st = (get('d_' + root_(e)) || {}).all; if (st) put('d_' + root_(ne), { all: st });
+      const st = (get('d_' + root_(e)) || {}).all; if (st) put('d_' + root_(ne), { all: st }); const wt = (get('d_' + root_(e)) || {}).withs; if (wt) put('d_' + root_(ne), { withs: wt });
       delete n.rep.one; put(id, { rep: Object.assign({}, n.rep) }); return root_(ne) + '_' + compact(T.monday(x.od)) + '_' + (x.key.split('_')[2] || 'a');
     }
     return x.key;
@@ -191,7 +198,7 @@
     carry, place, /* maybe the same game twice, and nobody has said it is two: not a clash */
     asked: (a, b) => [[a, b], [b, a]].some(k => { const f = get('f_' + k[0]), v = f && f.v; return !!v && v.like === 'e_' + k[1] && !(get('z_' + k[0]) || {}).no; }),
     aliases: id => all('p').filter(p => p.as === id),
-    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, slow, setSlow, over, title, away, create, edit, remove, deleted, callOff, pack, slots,
+    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, along, early, slow, setSlow, over, title, away, create, edit, remove, deleted, callOff, pack, slots,
     sport: k => SPORTS.find(s => s[0] === k) || SPORTS[SPORTS.length - 1],
     people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
     color: m => COLORS[((m && +m.c) || 0) % COLORS.length],

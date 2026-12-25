@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l10';
+const LOADER = 'l11';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -39,7 +39,7 @@ const FIELDS = {
   o: ['sp', 'kd', 't', 'p', 'when', 'early', 'x', 'gone', '_del'],
   n: ['t', '_del'],
   s: ['early', '_del'],
-  d: ['a', 'b', 'all', '_del'],
+  d: ['a', 'b', 'all', 'with', 'withs', '_del'],
   i: ['sp', 'k', 't', 'o', '_del'],
   z: ['no', 'keep'],   // answers about calendar changes, and one "seen until" time per parent, see SEEN
   k: ['_del'],   // and one field per tick, see TICK

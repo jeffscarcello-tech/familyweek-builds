@@ -110,7 +110,7 @@
     const mm = F.p === 'new' && /^\d{1,3}$/.test(F.pm_ || '') ? +F.pm_ : F.p && F.p !== 'new' && M.get(F.p) ? M.get(F.p).m : null;
     if (F.kd === 'away') { e.textContent = T.rel(F.d) + (F.mode === 'all' ? (F.end > F.d ? ' to ' + T.short(F.end) : '') + ', all day' : F.s && F.e ? ', ' + T.clock(F.s) + ' to ' + T.clock(F.e) + (F.e <= F.s ? ' the next day' : '') : ''); return; }
     if (F.mode !== 'time' || !F.s) { e.textContent = F.mode === 'time' ? 'Pick who and when' : T.rel(F.d) + (F.mode === 'tbd' ? ', time TBD' : ', all day'); return; }
-    const st = T.at(F.d, F.s), ar = st - (F.early != null ? F.early : M.early(F.sp || 'other')) * 60000; e.textContent = mm != null ? T.rel(F.d) + ', leave ' + WG.days.leaveText({ d: F.d }, ar - (mm + (mm ? M.slow(F.d) : 0)) * 60000) : T.rel(F.d) + ', starts ' + T.clock(F.s);
+    const st = T.at(F.d, F.s), ar = st - (F.early != null ? F.early : M.early(F.sp || 'other')) * 60000; e.textContent = mm != null ? T.rel(F.d) + ', leave ' + WG.days.leaveText({ d: F.d }, ar - (mm + (mm ? M.slow(F.d) + (X ? M.times(X).pick || 0 : 0) : 0)) * 60000) : T.rel(F.d) + ', starts ' + T.clock(F.s);
   }
   function save() {
     pull();

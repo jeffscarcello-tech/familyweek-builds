@@ -12,7 +12,7 @@
   const big = x => { if (x.x) return ['', 'Called off']; if (x.all) return ['', 'All day']; if (x.tbd) return ['', 'Time TBD']; if (M.away(x)) return ['', T.clock(x.s) + (x.e ? ' to ' + T.clock(x.e) : '')]; const t = M.times(x); return t.leave != null ? ['Leave', clk(x, t.leave)] : ['Starts', T.clock(x.s)]; };
   function facts(x) {
     const t = M.times(x), l = []; if (x.all && x.end > x.d) l.push(T.short(x.d) + ' to ' + T.short(x.end));
-    if (x.x && x.s) l.push('Was at ' + T.clock(x.s)); else if (x.s && t.leave != null) l.push((t.early ? 'Be there ' + clk(x, t.arrive) + ' · ' : '') + 'Starts ' + T.clock(x.s)); if (place(x)) l.push(place(x)); if (t.slow && !x.x && t.leave != null) l.push(T.mins(t.slow) + ' added for slow roads'); return l;
+    if (x.x && x.s) l.push('Was at ' + T.clock(x.s)); else if (x.s && t.leave != null) l.push((t.early ? 'Be there ' + clk(x, t.arrive) + ' · ' : '') + 'Starts ' + T.clock(x.s)); if (place(x)) l.push(place(x)); if (t.slow && !x.x && t.leave != null) l.push(T.mins(t.slow) + ' added for slow roads'); if (D.kin(x)) l.push(D.kin(x)); return l;
   }
   const about = x => names(x) + ', ' + M.title(x) + (x.s ? ' at ' + T.clock(x.s) : x.tbd ? ', time TBD' : ', all day');
   /* what still has to be sorted out, one line each */
@@ -84,7 +84,7 @@
   function ics() {
     const t = T.today(), now = Z(T.now()), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Whos Got Who//Family schedule//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Who\'s Got Who', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
     M.between(T.add(t, -14), T.add(t, 200)).slice(0, 1500).forEach(x => {
-      const s = D.span(x), pl = x.p && M.get(x.p), w = D.words(x, true), tm = M.times(x), say = [tm.leave != null && !x.x ? 'Leave ' + clk(x, tm.leave) : '', x.s && tm.early && !x.x ? 'Be there ' + clk(x, tm.arrive) : '', w ? w.t : '', s && s.guess ? 'The end time is a guess' : ''].filter(Boolean);
+      const s = D.span(x), pl = x.p && M.get(x.p), w = D.words(x, true), tm = M.times(x), say = [tm.leave != null && !x.x ? 'Leave ' + clk(x, tm.leave) : '', x.s && tm.early && !x.x ? 'Be there ' + clk(x, tm.arrive) : '', w ? w.t : '', D.kin(x), s && s.guess ? 'The end time is a guess' : ''].filter(Boolean);
       L.push('BEGIN:VEVENT', 'UID:' + x.key + '@whosgotwho', 'DTSTAMP:' + now); if (s) L.push('DTSTART:' + Z(s.start), 'DTEND:' + Z(s.end)); else L.push('DTSTART;VALUE=DATE:' + day8(x.d), 'DTEND;VALUE=DATE:' + day8(T.add(x.end, 1)), 'TRANSP:TRANSPARENT');
       L.push('SUMMARY:' + E((x.x ? 'Called off: ' : '') + names(x) + ': ' + M.title(x) + (x.tbd ? ' (time TBD)' : ''))); if (pl) L.push('LOCATION:' + E(pl.n + (pl.a ? ', ' + pl.a : ''))); if (say.length) L.push('DESCRIPTION:' + E(say.join('\n'))); L.push('STATUS:' + (x.x ? 'CANCELLED' : 'CONFIRMED'), 'END:VEVENT');
     });

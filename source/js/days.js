@@ -23,6 +23,7 @@
     if (x.s && t.leave != null) a.push((t.early ? 'Be there ' + T.clock(T.wall(t.arrive).t) + ' · ' : '') + 'Starts ' + T.clock(x.s));
     else if (x.s && parent() && !x.x) a.push(t.why === 'place' ? 'Add a place to see when to leave' : 'Add drive time to see when to leave');
     if (t.slow && !x.x && !M.over(x)) a.push('❄️ ' + T.mins(t.slow) + ' added for slow roads');
+    if (!M.over(x) && WG.duty.kin(x)) a.push('🧒 ' + WG.duty.kin(x));
     if (x.note) a.push('📝 ' + x.note);
     return a;
   }

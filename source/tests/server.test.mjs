@@ -45,6 +45,7 @@ r = await sync(K.key); const text = JSON.stringify(r.rows);
 ok(r.full && r.me.role === 'kid' && val(r, 'e_one', 'when') && val(r, 'n_one', 't'), 'a kid gets their own event and note');
 ok(!/e_two|n_two|Secret two/.test(text), 'a kid is not sent a sibling event or its note');
 await sync(A.key, ch('e_one', { p: 'p_rink' }, Date.now())); r = await sync(K.key); ok(val(r, 'p_rink', 'n') && !val(r, 'p_lake', 'n'), 'a kid gets only the places of their own events');
+await sync(A.key, [...ch('d_one', { with: { n: ['Jo'], m: 5 }, withs: [] }, Date.now()), ...ch('d_two', { with: { n: ['Secret friend'], m: 5 } }, Date.now())]); r = await sync(K.key); ok(val(r, 'd_one', 'with').m === 5 && !/Secret friend/.test(JSON.stringify(r)), 'who comes along: kept, and a kid only sees it on their own events'); r = await sync(K.key, ch('d_one', { with: { n: [], m: 0 } }, Date.now())); ok(r.refused === 1, 'and cannot change it');
 r = await sync(K.key, ch('e_one', { t: 'Hacked' }, Date.now())); ok(r.refused === 1 && val(r, 'e_one', 't') !== 'Hacked', 'a kid cannot change events');
 for (const op of ['invite', 'phones', 'remove-phone']) ok((await call(op, { mem: 'm_kid1', id: A.me.id }, K.key))._ === 403, 'a kid cannot use ' + op);
 await sync(A.key, [...ch('e_ser1', { who: ['m_kid2'], when: { d: '2027-01-04', s: '18:00' }, rep: { days: { a: 0 }, until: '2027-01-31' }, root: 'ser' }), ...ch('e_ser2', { who: ['m_kid1'], when: { d: '2027-02-01', s: '18:00' }, rep: { days: { a: 0 } }, root: 'ser' }), ...ch('o_ser_20270111_a', { x: true }), ...ch('o_ser_20270208_a', { x: true })]);

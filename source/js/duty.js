@@ -39,7 +39,7 @@
   }
 
   /* ---------- when people are busy ---------- */
-  function span(x) { const t = M.times(x); if (!t.start) return null; const guess = t.end == null, end = guess ? t.start + (LEN[x.sp] || 60) * MIN : t.end, dr = (t.drive || 0) * MIN; return { start: t.start, arrive: t.arrive, end, guess, dr, leave: t.arrive - dr, home: end + dr }; }
+  function span(x) { const t = M.times(x); if (!t.start) return null; const guess = t.end == null, end = guess ? t.start + (LEN[x.sp] || 60) * MIN : t.end, dr = (t.drive || 0) * MIN; return { start: t.start, arrive: t.arrive, end, guess, dr, leave: t.arrive - dr - t.pick * MIN, home: end + dr + t.back * MIN }; }
   /* no start time: the whole day or days. It can only clash with somebody who is away all day. */
   function whole(x) { const a = T.at(x.d, '00:00'), b = T.at(T.add(x.end, 1), '00:00'); return { start: a, arrive: a, leave: a, end: b, home: b, dr: 0, whole: true }; }
   function busy(list, try_) {
@@ -91,6 +91,13 @@
     const t = (q.a ? 'There: ' + ride(q.a) : 'Home: ' + ride(q.b)), m = q.a ? 'Nobody is driving home' : 'Nobody is driving there';
     return n && par ? { ic: '⚠️', t: m + '. ' + t, bad: 1 } : { ic: '🚗', t };   // what is missing comes first, so a long name never hides it
   }
+  /* "Also taking Jo and Max, 10 min extra" or '' */
+  function kin(x) { const w = x.x ? null : M.along(x), p = x.p && M.get(x.p); return w ? 'Also taking ' + U.list(w.n) + (w.go && w.home ? '' : w.go ? ' there' : ' home') + (w.m && p && p.m > 0 ? ', ' + T.mins(w.m) + ' extra' + (w.go && w.home ? ' each way' : '') : '') : ''; }
+  /* v: {n: [names], m: minutes}. ev: from this date on, every week. Dates set one by one stay as they are. */
+  function take(x, v, ev) {
+    if (!ev) return M.put('d_' + x.key, { with: v }); const p = x.key.split('_'), id = 'd_' + p[0], l = p[2] || 'a', old = ((M.get(id) || {}).withs || []).filter(s => !(s[1] === l && s[0] >= x.od));
+    M.put(id, { withs: old.concat([[x.od, l, v]]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) }); if ((M.get('d_' + x.key) || {}).with) M.put('d_' + x.key, { with: null });
+  }
   const apply = (t, w) => Object.keys(t).forEach(k => set(k, t[k], w));
 
   /* ---------- packing ---------- */
@@ -107,5 +114,5 @@
   const tick = (key, mem, it, on) => M.put('k_' + key, { [mem + '.' + it]: !!on });
   const packed = (x, mem) => { const l = things(x); return [l.filter(i => ticked(x.key, mem, i.id)).length, l.length]; };
 
-  WG.duty = { words, canDrive, drivers, plan, need, needs, set, every, first, isEvery, span, clashes, clashOf, clashFor, missed, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
+  WG.duty = { words, kin, take, canDrive, drivers, plan, need, needs, set, every, first, isEvery, span, clashes, clashOf, clashFor, missed, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
 })(typeof window !== 'undefined' ? window : globalThis);

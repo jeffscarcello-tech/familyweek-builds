@@ -5,18 +5,20 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t22` (2.3), Worker `l10` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t23` (2.4), Worker `l11` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t22` (2.3, same file as the test site), Worker `l10` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec24-t22` (2.3), Worker `l10` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t23` or later, Worker `l11`, updater `u3`.
+App `dec..-t24` or later, Worker `l12`, updater `u3`.
 
 ## Done
+**`dec24-t23`, version 2.4, Worker `l11`:** Take someone along (`js/along.js`, `M.along`, `D.kin`, `D.take`): another kid in our car, with minutes more each way, for one date (`d_<date>.with`) or every week (`d_<event>.withs`). In leave times, clashes, emails and the calendar link. The Worker now accepts those two fields. 5,219 local checks.
+
 **`dec24-t22`, version 2.3:** Print this week (bottom of This week, `js/fridge.js`): one Letter page as a PDF, made on the phone, through the share menu. Parents only. App only. 5,132 local checks.
 
 **`dec24-t21`, version 2.2:** Slow roads (`js/roads.js`, `M.slow` in `js/model.js`): minutes added to every drive, each way, on one day. Kept as `s_slowYYYYMMDD` `{ early: { slow } }`, which older phones and servers accept and ignore. Needs Worker l10 (`1df0b354af56...`) so emails and the calendar link use it. 5,095 local checks.
@@ -78,7 +80,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
 ## To ask for later
-- Nothing.
+- Putting `dec24-t23` (2.4) and Worker l11 on the live site, Worker first.
 
 ## Know this
 - The "Weekly app health check" (Mondays 6:36 am) covers the live site, the test site and the updater since December 24, 2026.
