@@ -49,7 +49,7 @@
   function picks() {
     const l = parent() ? M.people() : []; if (who && !l.some(m => m.id === who)) who = null;
     return (l.length > 1 ? '<div class="pf" role="group" aria-label="Whose events">' + [['', 'All', '<span class="av" aria-hidden="true">👪</span>']].concat(l.map(m => [m.id, m.n, badge(m, '')])).map(o => '<button data-pf="' + o[0] + '"' + press((who || '') === o[0]) + ' aria-label="' + (o[0] ? 'Only ' + U.esc(o[1]) : 'Everybody') + '">' + o[2] + '<span class="nm">' + U.esc(o[1]) + '</span></button>').join('') + '</div>' : '') +
-      '<div class="seg" id="wkM"><button' + press(!ahead) + '>Week</button><button' + press(ahead) + '>Coming up</button></div>';
+      '<div class="fdr"><div class="seg" id="wkM"><button' + press(!ahead) + '>Week</button><button' + press(ahead) + '>Coming up</button></div>' + WG.find.btn() + '</div>';
   }
   const none = () => 'Nothing on' + (who ? ' for ' + U.esc(M.get(who).n) : '') + '.';
   /* what is still to come, only the days that have something */
@@ -68,7 +68,7 @@
   function bind(root) {
     WG.drives.bind(root); WG.cal.bindStrip(); WG.send.bindStrip(); WG.send.bindDays(root);
     root.querySelectorAll('[data-ev]').forEach(b => { b.onclick = () => WG.events.detail(b.dataset.ev); });
-    WG.start.bind(root);
+    WG.start.bind(root); WG.find.bind();
     const go = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { off = f(); WG.app.render(true); }; };
     go('wkP', () => off - 1); go('wkN', () => off + 1); go('wkT', () => 0);
     root.querySelectorAll('[data-pf]').forEach(b => { b.onclick = () => { who = b.dataset.pf || null; many = STEP; again('[data-pf="' + b.dataset.pf + '"]'); }; });
@@ -77,5 +77,5 @@
   }
   /* VoiceOver and the keyboard stay on the button that was tapped */
   const again = s => { WG.app.render(true); const b = document.querySelector(s); if (b) b.focus({ preventScroll: true }); };
-  WG.days = { card, today, week, bind, badge, crew, names, leaveText, who: () => who, reset: () => { off = 0; who = null; ahead = prac = false; many = STEP; } };
+  WG.days = { card, today, week, bind, badge, crew, names, leaveText, who: () => who, reset: () => { off = 0; who = null; ahead = prac = false; many = STEP; WG.find.reset(); } };
 })();
