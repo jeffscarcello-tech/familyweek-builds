@@ -46,7 +46,7 @@
   /* ---------- on an event's pop-up ---------- */
   function section(x) {
     const why = k => '<p class="drv bad">⚠️ ' + esc(M.away(x) ? nm(k.mem) + ' has ' + M.title(D.missed(k)) + ' on ' + when(D.missed(k)) : also(k.mem, k.a.x.key === x.key ? k.b.x : k.a.x)) + '</p>';
-    const par = A().parent(), l = line(x) || (par && !x.x ? { ic: '🏠', t: 'No drive needed' } : null), q = D.plan(x), c = par ? D.clashOf(x) : []; let h = '';
+    const par = A().parent(), l = line(x) || (par && !x.x ? WG.events.games(x).length ? { ic: '🚗', t: 'Drivers are set on each game' } : { ic: '🏠', t: 'No drive needed' } : null), q = D.plan(x), c = par ? D.clashOf(x) : []; let h = '';
     if (M.away(x)) return c.slice(0, 5).map(why).join('') + (c.length > 5 ? '<p class="drv bad">And ' + (c.length - 5) + ' more in Drives</p>' : '');
     if (l) {
       h += '<div class="lb">Who is driving</div><p class="drv' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + (q.src === 'auto' ? ' (going anyway)' : '') + '</p>' + c.map(why).join('');

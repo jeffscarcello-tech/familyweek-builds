@@ -5,18 +5,20 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t17` (1.8), Worker `l9` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t18` (1.9), Worker `l9` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t17` (1.8, same file as the test site), Worker `l9` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec24-t17` (1.8), Worker `l9` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t18` or later, Worker `l10`, updater `u3`.
+App `dec..-t19` or later, Worker `l10`, updater `u3`.
 
 ## Done
+**`dec24-t18`, version 1.9:** Add another on an event (same weekday, a week on; driver, packing and note are not copied) and Add a game on a tournament, which now lists its games. App only. 4,942 local checks.
+
 **`dec24-t17`, version 1.8:** Time away (at work, out of town): an event of the kind `away`, added with Add, Time away. It clashes with drives and events of the same person, is left out of sent messages, and kids are only sent their own. Needs Worker l9 (`5e4e862fb943...`) for the emails, the calendar link and so a calendar never mistakes it for a game. 4,897 local checks.
 
 **`dec24-t16`, version 1.7:** Settings, Recently deleted: events, single dates and later dates of a repeat can be put back for 30 days. Not listed: what a calendar took away, single dates or later dates deleted before 1.7, and repeats edited since the cut. 4,808 local checks. The Worker code inside `app.json` (`f1e0f1156...`) differs from the installed l8 (`a332eea6...`) only because `js/model.js` is shared; the server does not use the new part. All suites also pass on the installed l8, so nothing was uploaded. The next Worker release (l9) will include it.
@@ -68,7 +70,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
 ## To ask for later
-- Nothing.
+- Putting `dec24-t18` (1.9) on the live site. App only.
 
 ## Know this
 - The "Weekly app health check" (Mondays 6:36 am) covers the live site, the test site and the updater since December 24, 2026.

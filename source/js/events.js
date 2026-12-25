@@ -3,6 +3,8 @@
   const WG = window.WG, M = WG.m, T = WG.t, U = WG.u, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = () => WG.app;
   const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], gone = () => { A().closeSheet(); A().toast('That event was deleted on another phone'); A().render(); };
 
+  /* the games of a tournament that are on the schedule: the same person and sport on its days */
+  const cup = x => x.kd === 'tournament' && x.all, games = x => (cup(x) ? M.between(x.d, x.end).filter(y => !y.all && y.sp === x.sp && !M.away(y) && y.who.some(m => x.who.indexOf(m) >= 0)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)) : []);
   function detail(key) {
     const x = M.find(key); if (!x) return gone();
     const t = M.times(x), p = x.p && M.get(x.p), par = A().parent(), kv = [];
@@ -12,16 +14,20 @@
     if (!M.away(x)) kv.push(['Place', p ? p.n + (p.a ? '\n' + p.a : '') + (p.m != null ? '\n' + T.mins(p.m) + ' drive' : '') : 'Not set']);
     if (x.rep) { const e = M.get(x.ev); kv.push(['Repeats', U.list(Object.values(e.rep.days).sort().map(d => DN[d])) + (e.rep.until ? ' until ' + T.short(e.rep.until) : ' every week')]); }
     if (x.note) kv.push(['Note', x.note]);
-    A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' + WG.cal.section(x) + WG.drives.section(x) + '<div class="gap"></div>' +
+    A().sheet('<h3>' + U.esc(M.title(x)) + '</h3>' + (x.x ? '<p class="err">Called off</p>' : '') + '<div class="crew">' + WG.days.crew(x).map(m => '<span>' + WG.days.badge(m, x.sp) + U.esc(m.n) + '</span>').join('') + '</div><dl class="kv">' + kv.map(r => '<dt>' + r[0] + '</dt><dd>' + (r[2] ? r[1] : U.esc(r[1])) + '</dd>').join('') + '</dl>' + WG.cal.section(x) + gamesHtml(x) + WG.drives.section(x) + '<div class="gap"></div>' +
       (par && t.why === 'drive' && p ? '<button class="btn" id="evDrive">Add drive time</button><p></p>' : '') +
       '<div class="row">' + (p && p.a ? '<a class="btn" id="evMap" target="_blank" rel="noopener noreferrer" href="https://maps.apple.com/?daddr=' + encodeURIComponent(p.a) + '">Directions</a>' : '') + (par && !M.away(x) && !M.over(x) && x.who.length ? '<button class="btn" id="evSend">Send details</button>' : '') + '</div>' + WG.send.line(x) +
-      (par ? '<div class="row">' + (M.away(x) ? '' : '<button class="btn" id="evOff">' + (x.x ? 'Back on' : 'Call it off') + '</button>') + '<button class="btn bad" id="evDel">Delete</button></div><div class="row"><button class="btn' + (WG.duty.need(x) ? '' : ' pri') + '" id="evEdit">Edit</button></div>' : ''));
-    WG.drives.bindSection(x); if (!par) return; WG.cal.bindSection(x);
+      (par ? '<div class="row">' + (M.away(x) ? '' : '<button class="btn" id="evOff">' + (x.x ? 'Back on' : 'Call it off') + '</button>') + '<button class="btn bad" id="evDel">Delete</button></div><div class="row">' + (x.x || cup(x) ? '' : '<button class="btn" id="evMore">Add another</button>') + '<button class="btn' + (WG.duty.need(x) ? '' : ' pri') + '" id="evEdit">Edit</button></div>' : ''));
+    WG.drives.bindSection(x); $$('[data-gm]').forEach(b => { b.onclick = () => detail(b.dataset.gm); }); if (!par) return; WG.cal.bindSection(x);
     if ($('#evSend')) $('#evSend').onclick = () => { const y = M.find(key); if (!y) return gone(); WG.send.sheet(y); };
+    if ($('#evMore')) $('#evMore').onclick = () => { const y = M.find(key); if (!y) return gone(); add(y); };
     if ($('#evDrive')) $('#evDrive').onclick = () => WG.people.place(p.id);
     if ($('#evOff')) $('#evOff').onclick = () => { if (!M.find(key)) return gone(); M.callOff(x, !x.x); A().closeSheet(); A().render(); A().toast(x.x ? 'Back on' : 'Called off. It stays on the list, crossed out.'); };
     $('#evEdit').onclick = () => { const y = M.find(key); if (!y) return gone(); form(y); };
     $('#evDel').onclick = () => (x.rep ? scope('Delete which ones?', x, s => del(x, s), true) : A().ask('Delete this event?', 'It goes from every phone, with its note, driver and packing. For 30 days you can put it back in Settings.', 'Delete', () => del(x, 'all')));
+  }
+  function gamesHtml(x) {
+    const l = games(x), add = cup(x) && !x.x && A().parent() ? '<button class="btn" id="evMore"' + (l.length ? ' style="margin-top:10px"' : '') + '>Add a game</button>' : ''; return (l.length || add ? '<div class="lb">Games</div>' : '') + (l.length ? '<div class="list flat">' + l.map(y => { const p = y.p && M.get(y.p); return '<button class="item" data-gm="' + U.esc(y.key) + '"><span class="l"><b>' + T.name(y.d).slice(0, 3) + ', ' + (y.x ? 'called off' : y.tbd ? 'time TBD' : T.clock(y.s)) + '</b><small>' + U.esc([M.title(y)].concat(p ? [p.n] : []).join(' · ')) + '</small></span><span class="r">›</span></button>'; }).join('') + '</div>' : '') + add;
   }
   function del(x, s) { M.remove(x, s); A().closeSheet(); A().render(); A().toast('Deleted. To undo it: Settings, Recently deleted.', 4000); }
   function scope(title, x, cb, bad) {
@@ -30,14 +36,22 @@
   }
 
   /* ---------- add and edit ---------- */
-  let F = null, X = null, was = '', more = false;
-  function add() {
-    if (!M.people().length) return; X = null; more = false;
+  let F = null, X = null, was = '', more = false, from = null;   // from: the tournament a game is added to
+  /* like: an event to copy who, what and where from. A tournament gets a game on one of its days; anything else the same weekday, a week on. The driver, packing and note are not copied. */
+  function add(like) {
+    if (!M.people().length) return; X = null; more = false; from = null;
     F = { who: [], sp: '', kd: 'practice', t: '', d: T.today(), s: '', pm: true, mode: 'time', end: '', e: '', p: null, early: null, rep: false, days: [], until: '', note: '', dr: '', rd: '' };
+    if (like && like.key) {
+      const td = T.today(), g = cup(like), aw = M.away(like); let d = like.d;
+      if (g) { from = like.key; d = d < td && td <= like.end ? td : d; } else { d = T.add(d, 7); if (d < td) d = T.add(d, Math.ceil(T.diff(d, td) / 7) * 7); }
+      Object.assign(F, { who: like.who.slice(), sp: like.sp, kd: g ? 'game' : like.kd, t: aw ? (like.t === 'Away' ? '' : like.t) : !g && (like.sp === 'other' || like.kd === 'other') ? like.t : '', d, p: like.p, early: like.early == null ? null : like.early });
+      if (!g) Object.assign(F, { mode: like.all ? 'all' : like.tbd ? 'tbd' : 'time', s: like.s || '', e: like.e || '', pm: like.s ? +like.s.slice(0, 2) >= 12 : true, end: like.all && like.end > like.d ? T.add(d, T.diff(like.d, like.end)) : '' });
+      more = !aw && !!(F.e || F.early != null);
+    }
     open('Add an event');
   }
   function form(x) {
-    X = x; const e = M.get(x.ev); more = false;
+    X = x; from = null; const e = M.get(x.ev); more = false;
     F = { who: x.who.slice(), sp: x.sp, kd: x.kd, t: M.away(x) && x.t === 'Away' ? '' : x.t, d: x.d, s: x.s || '', pm: x.s ? +x.s.slice(0, 2) >= 12 : true, mode: x.all ? 'all' : x.tbd ? 'tbd' : 'time', end: x.end > x.d ? x.end : '', e: x.e || '', p: x.p, early: x.early == null ? null : x.early, rep: !!e.rep, days: e.rep ? Object.values(e.rep.days).sort() : [], until: e.rep && e.rep.until || '', note: x.note };
     more = !!(F.rep || F.e || F.note || F.early != null); open('Edit event');
   }
@@ -106,7 +120,7 @@
     if (!X && F.dr === 'ride' && !F.rd) return sum('Type who the ride is with');
     if (F.p === 'new') { const have = M.places().find(p => p.n.toLowerCase() === F.pn.toLowerCase()); if (have) F.p = have.id; else { const id = 'p_' + U.rid(); M.put(id, Object.assign({ n: F.pn }, F.pm_ ? { m: +F.pm_ } : {})); F.p = id; } }
     const f = { who: F.who, sp: F.sp || 'other', kd: F.kd, t: aw ? F.t || 'Away' : F.kd === 'other' || F.sp === 'other' || !F.sp || (X && X.t) ? F.t : '', p: F.p, when: when(), early: F.early, rep: F.rep ? { days: F.days, until: F.until || undefined } : null, note: F.note };
-    if (!X) { const y = M.find(M.create(f)); if (y && F.dr) WG.duty.first(y, F.dr === 'ride' ? { r: F.rd } : F.dr === 'none' ? { n: 1 } : { m: F.dr }, A().st().me.mem); const c = y && WG.duty.clashOf(y); return done(c && c.length ? 'Added, but it clashes. See Drives.' : 'Added'); }
+    if (!X) { const y = M.find(M.create(f)); if (y && F.dr) WG.duty.first(y, F.dr === 'ride' ? { r: F.rd } : F.dr === 'none' ? { n: 1 } : { m: F.dr }, A().st().me.mem); const c = y && WG.duty.clashOf(y); const cu = from; done(c && c.length ? 'Added, but it clashes. See Drives.' : 'Added'); if (cu && M.find(cu)) detail(cu); return; }
     const x = X; if (!M.get(x.ev)) return gone();
     if (!x.rep) { M.edit(x, f, 'all'); return done('Saved'); }
     const e = M.get(x.ev), repCh = !U.same(Object.values(e.rep.days).sort(), F.days.slice().sort()) || (e.rep.until || '') !== F.until;
@@ -115,5 +129,5 @@
     scope('Change which ones?', x, s => { M.edit(x, f, s); done('Saved'); });
   }
   function done(m) { A().closeSheet(); A().render(); A().toast(m); }
-  WG.events = { detail, add, form, state: () => F };
+  WG.events = { games, detail, add, form, state: () => F };
 })();
