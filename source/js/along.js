@@ -4,7 +4,7 @@
   const MIN = [0, 5, 10, 15, 20, 30, 45, 60];
   /* our family drives at least one way, and it is a real drive */
   const can = x => { const q = D.plan(x), p = x.p && M.get(x.p), no = l => l && (l.r || l.n); return A().parent() && !x.x && !M.over(x) && !(p && p.m === 0) && !(no(q.a) && no(q.b)) && !WG.events.games(x).length; };
-  const html = x => { const t = D.kin(x); return (t ? '<p class="drv" style="margin-top:12px">🧒 ' + U.esc(t) + '</p>' : '') + (can(x) ? '<button class="btn" id="alGo" style="margin-bottom:12px">' + (t ? 'Change who comes along' : 'Take someone along') + '</button>' : ''); };
+  const html = x => { const t = D.kin(x); return (t ? '<p class="drv" style="margin-top:12px">🧒 ' + U.esc(t) + '</p>' : '') + (can(x) ? '<button class="btn" id="alGo" style="margin:10px 0 12px">' + (t ? 'Change who comes along' : 'Take someone along') + '</button>' : ''); };
   function names() { const s = new Set(); M.all('d').forEach(r => [r.with].concat((r.withs || []).map(q => q[2])).forEach(w => { if (w) w.n.forEach(n => s.add(n)); })); return [...s].slice(-8); }
 
   function open(x, back, also) {

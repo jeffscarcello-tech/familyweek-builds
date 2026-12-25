@@ -2,10 +2,14 @@
 // long names, an empty family, lots of events and Largest text. Checks layout, tap sizes, button names and contrast.
 // Run: node source/tests/browser/tour.test.mjs [plain|long|xl|none|lots|kid]   (all kinds run side by side)
 import fs from 'node:fs'; import path from 'node:path'; import { chromium, startSite, installBuild, phone, seed, counter, layout, notch, clear, basics, fakeWeb, fakeMail, ics, serverClock, DIST, SHOTS } from './kit.mjs';
-import { post } from './kit.mjs';
+import { post } from './kit.mjs'; import { checkPage, insets, SIZES } from './layout-check.mjs';
+/* TOUR=check (screens.test.mjs): the same walk, looked at with the layout checker instead */
+const CHECK = process.env.TOUR === 'check', SEEN = new Map();
+/* right on purpose */
+const ALLOW = [/^words cut off: in the box "(Work trip|Thing to pack|Team pictures)"/];   // what somebody typed: a one-line box scrolls sideways while typing
 const LG = 'https://www.hockeywinnipeg.ca/a-male-team-schedules', LGPAGE = '<tr>' + ['Division', 'Team', 'Date', 'Time', 'Arena', 'Days', 'Home', 'Visitor', 'Comment', 'Change Date'].map((c, i) => '<th class="' + ['TSDiv', 'TSTeam'][i] + '">' + c + '</th>').join('') + '</tr>' + Array.from({ length: 9 }, (_, i) => '<tr class="ninja_table_row_' + i + '"><td>' + ['U11 A1', 'Otters', '2027/2/' + (i + 1), '7:15', 'West Rink', '0', 'Otters', 'Voles ' + i, '', ''].join('</td><td>') + '</td></tr>').join('');
 const C = counter(), ok = C.log; C.quiet = true; const browser = await chromium.launch(), kinds = process.argv[2] ? [process.argv[2]] : ['plain', 'long', 'xl', 'none', 'lots', 'kid'];
-const VIEWS = [['375p', 375, 667], ['393p', 393, 852], ['430p', 430, 932], ['375l', 667, 375], ['393l', 852, 393], ['430l', 932, 430], ['1280', 1280, 800]], dir = path.join(SHOTS, 'tour'); fs.mkdirSync(dir, { recursive: true });
+const VIEWS = [['375p', 375, 667], ['393p', 393, 852], ['430p', 430, 932], ['375l', 667, 375], ['393l', 852, 393], ['430l', 932, 430], ['1280', 1280, 800]], dir = path.join(SHOTS, CHECK ? 'screens' : 'tour'); fs.mkdirSync(dir, { recursive: true });
 const later = serverClock(), web = fakeWeb({}), box = fakeMail(), MAILENV = { env: { RESEND_API_KEY: 'made-up', MAIL_ONLY_TO: 'anyone' } };
 /* a calendar with a moved, a cancelled, a missing, a new and a maybe-double game, and one that stopped working */
 async function calendars(site, s, kind) {
@@ -16,8 +20,18 @@ async function calendars(site, s, kind) {
 }
 async function run(kind) {
   const ADDR = kind + (kind === 'long' || kind === 'xl' ? '.maximiliana-josephine.bartholomew-alexander' : '') + '@example.com', site = await startSite(MAILENV); await installBuild(site.DB, DIST); const s = await seed(site, kind === 'xl' ? 'long' : kind), stale = kind === 'none' || kind === 'kid' ? null : await calendars(site, s, kind), who = kind === 'kid' ? await s.invite('m_ki') : s, st = kind === 'xl' ? { text: 'xl' } : {}, P = await phone(browser, site, who, { st }), { page, tap } = P; let n = 0;
+  async function check(name, n) {
+    const full = ['plain', 'long', 'xl'].includes(kind), sizes = SIZES.filter(z => full || ['small', '393', '393 sideways'].includes(z[0]));
+    await page.evaluate(() => { document.querySelector('#toast').style.display = 'none'; });
+    for (const [z, w, h] of sizes) for (const th of z === '393' || z === 'small' ? ['light', 'dark'] : ['light']) {
+      const land = w > h, ins = w >= 1000 || w < 390 ? null : land ? { t: 0, b: 21, l: 59, r: 59 } : { t: 59, b: 34, l: 0, r: 0 }; await page.evaluate(t => { document.documentElement.dataset.theme = t; }, th); await page.setViewportSize({ width: w, height: h }); await insets(page, ins || { t: 0, b: 0, l: 0, r: 0 }); await page.waitForTimeout(60);
+      const bad = (await checkPage(page, { dialog: '#sheet', insets: ins })).map(f => f.kind + ': ' + f.what).filter(l => !ALLOW.some(a => a.test(l))); ok(!bad.length, kind + ', ' + name + ' ' + z + ' ' + th, bad.slice(0, 8));
+      if (z === 'small' && th === 'light' || z === '393' || land && w < 1000 || (w >= 1000 && kind === 'plain')) await page.screenshot({ path: path.join(dir, kind + '-' + String(n).padStart(2, '0') + '-' + z.replace(' ', '') + '-' + th + '.png') });
+    }
+    await insets(page, { t: 0, b: 0, l: 0, r: 0 }); await page.setViewportSize({ width: 393, height: 852 }); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  }
   async function look(name) {
-    n++; const wide = kind === 'plain' || kind === 'long';
+    n++; if (CHECK) return check(name, n); const wide = kind === 'plain' || kind === 'long';
     for (const th of ['light', 'dark']) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, th);
       for (const [v, w, h] of VIEWS) { if (th === 'dark' && v !== '393p') continue; if (!wide && !['375p', '393p', '375l'].includes(v)) continue;
         await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => document.querySelector('#sheet').style.display !== 'flex' && __WG.WG.app.view() && document.querySelectorAll('#main .big').forEach(e => { e.style.fontSize = ''; })); await page.waitForTimeout(30); const land = w > h && w < 1000, at = kind + ', ' + name + ' ' + v + ' ' + th; let r = await layout(page); ok(!r.length, at, r);
@@ -46,6 +60,16 @@ async function run(kind) {
     for (const p of ['people', 'places', 'sports', 'backup']) { await part(p); await look(p); } await part('phones'); await page.waitForSelector('[data-ph]'); await look('phones'); await tap('#phAdd'); await look('Whose phone'); await page.tap('.who button:nth-child(2)'); await page.waitForSelector('#ivCode'); await look('Code'); await shut();
     await part('people'); await tap('[data-mem=m_al]'); await look('Person'); await tap('#psLook'); await look('Look maker'); await shut(); await part('places'); await tap('[data-plc]'); await look('Place'); await tap('#plDel'); await look('Ask'); await shut(); await part('sports'); await tap('[data-spt=hockey]'); await look('Choose'); await shut();
     if (await page.evaluate(() => !!__WG.WG.m.get('e_rp'))) { await page.evaluate(() => { const m = __WG.WG.m, x = m.on('2027-01-12')[0]; __WG.WG.events.detail(m.on('2027-01-12').find(x => x.rep).key); }); await look('Repeating event'); await tap('#evEdit'); await look('Edit'); await tap('[data-h="7"]'); await tap('#fmOk'); await look('Which ones'); await shut(); }
+    /* the newer pop-ups */
+    await page.evaluate(() => __WG.go('today')); await page.evaluate(() => __WG.WG.find.open()); await look('Find, empty'); await page.fill('#fdQ', kind === 'none' ? 'zzz' : 'a'); await look('Find, results'); await page.fill('#fdQ', 'zzzzzz'); await look('Find, nothing'); await shut();
+    await page.evaluate(() => __WG.WG.fridge.open('2027-01-09')); await look('Print this week'); await shut(); await page.evaluate(() => __WG.WG.roads.open()); await look('Slow roads'); await shut(); await page.evaluate(() => __WG.WG.tally.open()); await look('Who does the driving'); await shut();
+    if (kind !== 'none') {
+      const long = kind === 'long' || kind === 'xl', al = long ? ['Bartholomew-Maximilian Longna', 'W'.repeat(30), 'Jo'] : ['Jo', 'Max']; await page.evaluate(n => { const W = __WG.WG; W.m.setSlow('2027-01-09', 15); W.duty.take(W.m.find('s3'), { n, m: 20 }); __WG.render(); }, al); await look('Today, slow roads and somebody along'); await page.evaluate(() => __WG.WG.events.detail('s3')); await look('Event, somebody along'); await tap('#alGo'); await look('Take someone along'); await tap('#alAdd'); await look('Take someone along, no name'); await shut();
+      await page.evaluate(() => __WG.WG.send.sheet(__WG.WG.m.find('s6'))); await look('Send details'); await shut(); await page.evaluate(() => __WG.WG.send.daySheet('2027-01-09')); await look('Send the day'); await tap('#sdC').catch(() => {}); await shut(); await page.evaluate(() => { const m = __WG.WG.m, x = m.find('s6'); m.put(x.ev, { when: { d: x.d, s: '15:00' } }); __WG.go('today'); }); await look('Today, a sent plan changed'); if (await page.$('#toSnd')) { await tap('#toSnd'); await look('Plans you sent'); await shut(); }
+      await page.evaluate(n => { const m = __WG.WG.m; m.create({ who: ['m_ro'], sp: 'other', kd: 'away', t: n, when: { d: '2027-01-09', all: true, end: '2027-01-12' } }); __WG.go('drives'); }, long ? 'Working away from home at the northern office' : 'Work trip'); await look('Drives, somebody away'); await page.evaluate(() => { const m = __WG.WG.m; __WG.WG.events.detail(m.all('e').find(e => e.kd === 'away').id.slice(2)); }); await look('Time away'); await tap('#evEdit'); await look('Edit time away'); await shut();
+      await page.evaluate(() => { const m = __WG.WG.m; m.remove(m.find('s7'), 'all'); m.remove(m.find('s5'), 'all'); }); await part('backup'); await look('Backup and deleted'); await page.evaluate(() => __WG.WG.events.detail('s4')); await look('A tournament'); await tap('#evEdit'); await look('Edit a tournament'); await shut();
+    }
+    for (const t of ['Add a name first', 'Saved, but ' + (kind === 'long' || kind === 'xl' ? 'Bartholomew-Alexander' : 'Robin') + ' also has Under-13 provincial qualifying tournament round robin game against the visitors then']) { await page.evaluate(t => { __WG.go('today'); __WG.WG.app.toast(t, 60000); }, t); if (CHECK) { for (const [w, h] of [[320, 568], [852, 393]]) { await page.setViewportSize({ width: w, height: h }); const b = await page.evaluate(() => { const r = document.querySelector('#toast').getBoundingClientRect(), t = document.querySelector('.tabs').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= t.top]; }); ok(b.every(Boolean), kind + ', message at ' + w, b); await page.screenshot({ path: path.join(dir, kind + '-toast-' + w + '.png') }); } await page.setViewportSize({ width: 393, height: 852 }); } } await page.evaluate(() => { document.querySelector('#toast').style.display = 'none'; });
     await page.evaluate(() => { document.querySelector('#bannerTx').textContent = 'A new version is ready (dec30-t12)'; document.querySelector('#banner').style.display = 'flex'; }); await look('Update banner');
   }
   ok(!P.errs.length, kind + ': no page errors', P.errs); await P.ctx.close();

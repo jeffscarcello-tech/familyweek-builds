@@ -30,6 +30,9 @@
 - `browser/buttons.test.mjs`: the remaining buttons, and a check that every button in the code is tapped by a test.
 - `browser/phones.test.mjs`: several phones, one offline while both change the same event.
 - `browser/update.test.mjs`: updating from an older build, offline use. `WG_OLD=folder` uses a real earlier `app.json` and `build.txt`.
+- `browser/screens.test.mjs`: the same walk as the tour plus the newer pop-ups, looked at with the layout checker (`browser/layout-check.mjs`): overlaps, covered buttons, words cut off, uneven rows, 320 px, notch. One run per kind: plain, long, xl, none, lots, kid. Pictures in `shots/screens`.
+- `browser/selftest.test.mjs`: proves the layout checker catches broken pages and lets good ones pass.
+- `browser/untested-buttons.py`: lists buttons no test names.
 - `browser/tour.test.mjs`: every screen at every size and theme, notch, tap sizes, contrast, long names, empty, lots, Largest text.
 - `browser/live-check.mjs`: three made-up phones on the real test site. Needs one-time codes, see the top of the file. Clear the records after.
 

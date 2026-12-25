@@ -5,7 +5,7 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t23` (2.4), Worker `l11` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t24` (2.5), Worker `l11` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
 | Live site | https://whosgotwho.shotpulse.app | app `dec24-t23` (2.4, same file as the test site), Worker `l11` | `/api/health` |
 
@@ -17,6 +17,8 @@ Email sender: `whosgotwho@shotpulse.app`.
 App `dec..-t24` or later, Worker `l12`, updater `u3`.
 
 ## Done
+**`dec24-t24`, version 2.5, Worker `l11` (not changed):** Layout check of every screen and pop-up (`tests/browser/screens.test.mjs`, `layout-check.mjs`). Pop-ups have their own title bar (`#shHd`, `#shT`), so nothing scrolls under the X. The new-version banner pushes the top bar down (`--bh`) instead of covering it. Bigger hour buttons and no cut-off words on 320 px phones, long names break at the hyphen, a gap above Take someone along. Chromium only: not looked at on a real iPhone. A one-line box still scrolls sideways when what is typed is longer than it (allowed in the check).
+
 **`dec24-t23`, version 2.4, Worker `l11`:** Take someone along (`js/along.js`, `M.along`, `D.kin`, `D.take`): another kid in our car, with minutes more each way, for one date (`d_<date>.with`) or every week (`d_<event>.withs`). In leave times, clashes, emails and the calendar link. The Worker now accepts those two fields. 5,219 local checks.
 
 **`dec24-t22`, version 2.3:** Print this week (bottom of This week, `js/fridge.js`): one Letter page as a PDF, made on the phone, through the share menu. Parents only. App only. 5,132 local checks.

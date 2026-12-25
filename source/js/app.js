@@ -25,7 +25,7 @@
   let toastT; function toast(m, ms) { const t = $('#toast'); t.textContent = m; t.classList.toggle('top', $('#sheet').style.display === 'flex'); t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, ms || 2600); }
   /* o: {form} keeps its button bar in view; {dirty, save} lets the X keep what was changed; {x} is where the X goes instead */
   let S = {}, from = null;
-  function sheet(html, o) { const s = $('#sheet'), b = $('#sheetBody'); if (s.style.display !== 'flex') from = document.activeElement; S = o || {}; b.className = S.form ? 'form' : ''; b.innerHTML = html; s.style.display = 'flex'; b.scrollTop = 0; const h = b.querySelector('h3'); $('#sheetBox').setAttribute('aria-label', h ? h.textContent : 'Pop-up'); $('#app').inert = true; b.focus({ preventScroll: true }); }
+  function sheet(html, o) { const s = $('#sheet'), b = $('#sheetBody'); if (s.style.display !== 'flex') from = document.activeElement; S = o || {}; b.className = S.form ? 'form' : ''; b.innerHTML = html; s.style.display = 'flex'; b.scrollTop = 0; const h = b.firstElementChild && b.firstElementChild.tagName === 'H3' ? b.firstElementChild : null; $('#shT').textContent = h ? h.textContent : ''; if (h) h.remove(); $('#sheetBox').setAttribute('aria-label', h ? h.textContent : 'Pop-up'); $('#app').inert = true; b.focus({ preventScroll: true }); }
   function closeSheet() { S = {}; $('#sheet').style.display = 'none'; $('#app').inert = false; $('#sheetBody').innerHTML = ''; if (from && from.isConnected) from.focus({ preventScroll: true }); from = null; }
   /* the X gets out and keeps changes to something that exists. It never adds, sends or deletes. */
   function sheetX() { if (S.x) return S.x(); if (S.dirty && S.dirty()) return S.save(); closeSheet(); }
@@ -153,6 +153,8 @@
     const s = t => { const e = $('#updSmall'); if (e) e.textContent = t; }; s('Checking…'); if (!navigator.onLine) return s('Check for updates needs a connection');
     liveBuild().then(b => { if (!b) return s('Could not check right now'); if (b === APP.build) return s('You have the latest version (' + b + ')'); s('Updating to ' + b + '…'); applyUpdate(b); }).catch(() => s('Could not check right now'));
   }
+  /* the banner makes room for itself above the top bar, so it never covers a button */
+  if (window.ResizeObserver) new ResizeObserver(() => { const h = $('#banner').offsetHeight; document.documentElement.style.setProperty('--bh', h ? h + 8 + 'px' : '0px'); }).observe($('#banner'));
   let lastQuiet = 0;
   function quietUpdateCheck() { if (Date.now() - lastQuiet < 8000 || !navigator.onLine) return; lastQuiet = Date.now(); liveBuild().then(b => { if (!b || b === APP.build || st.updSeen === b) return; st.updSeen = b; save(); $('#bannerTx').textContent = 'A new version is ready (' + b + ')'; $('#banner').style.display = 'flex'; $('#bannerGo').onclick = () => applyUpdate(b); }).catch(() => {}); }
   function afterReload() {
