@@ -5,7 +5,7 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t17` (1.8), Worker `l8` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t17` (1.8), Worker `l9` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
 | Live site | https://whosgotwho.shotpulse.app | app `dec24-t16` (1.7), Worker `l8` | `/api/health` |
 
@@ -14,7 +14,7 @@ Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t18` or later, Worker `l9`, updater `u3`.
+App `dec..-t18` or later, Worker `l10`, updater `u3`.
 
 ## Done
 **`dec24-t17`, version 1.8:** Time away (at work, out of town): an event of the kind `away`, added with Add, Time away. It clashes with drives and events of the same person, is left out of sent messages, and kids are only sent their own. Needs Worker l9 (`5e4e862fb943...`) for the emails, the calendar link and so a calendar never mistakes it for a game. 4,897 local checks.
