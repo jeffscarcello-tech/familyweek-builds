@@ -29,6 +29,7 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 `source/run-tests.sh` builds and runs everything, about a minute. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
 
 ## Recent changes
+- December 24, 2026: `dec24-t16` (1.7), app only, test site. Recently deleted (`js/bin.js`, `deleted()` in `js/model.js`).
 - December 24, 2026: `dec24-t15` (1.6), app only, on test and live. One person and Coming up on This week (`js/days.js`).
 - December 24, 2026: `dec24-t14` (1.5), app only, on test and live. Send a whole day (`js/send.js`, `dayText`).
 - December 24, 2026: `dec24-t13` (1.4), app only, on test and live. Says when a plan you sent has changed (`js/send.js`; raise `V` there if the message wording changes).

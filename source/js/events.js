@@ -21,9 +21,9 @@
     if ($('#evDrive')) $('#evDrive').onclick = () => WG.people.place(p.id);
     $('#evOff').onclick = () => { if (!M.find(key)) return gone(); M.callOff(x, !x.x); A().closeSheet(); A().render(); A().toast(x.x ? 'Back on' : 'Called off. It stays on the list, crossed out.'); };
     $('#evEdit').onclick = () => { const y = M.find(key); if (!y) return gone(); form(y); };
-    $('#evDel').onclick = () => (x.rep ? scope('Delete which ones?', x, s => del(x, s), true) : A().ask('Delete this event?', 'It goes from every phone, with its note, driver and packing.', 'Delete', () => del(x, 'all')));
+    $('#evDel').onclick = () => (x.rep ? scope('Delete which ones?', x, s => del(x, s), true) : A().ask('Delete this event?', 'It goes from every phone, with its note, driver and packing. For 30 days you can put it back in Settings.', 'Delete', () => del(x, 'all')));
   }
-  function del(x, s) { M.remove(x, s); A().closeSheet(); A().render(); A().toast('Deleted'); }
+  function del(x, s) { M.remove(x, s); A().closeSheet(); A().render(); A().toast('Deleted. To undo it: Settings, Recently deleted.', 4000); }
   function scope(title, x, cb, bad) {
     A().sheet('<h3>' + title + '</h3><p class="dim">' + U.esc(M.title(x)) + ' repeats.</p>' + [['one', 'Only ' + T.short(x.d)], ['later', 'This one and all later'], ['all', 'All of them']].map(o => '<button class="btn' + (bad ? ' bad' : '') + '" data-sc="' + o[0] + '" style="margin-top:10px">' + o[1] + '</button>').join('') + '<button class="btn" id="scNo" style="margin-top:10px">Cancel</button>');
     $$('[data-sc]').forEach(b => { b.onclick = () => cb(b.dataset.sc); }); $('#scNo').onclick = A().closeSheet;

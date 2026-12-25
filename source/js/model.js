@@ -39,8 +39,8 @@
   const keyOf = (e, week, l) => e.rep && !(e.rep.one === week && l === 'a') ? root_(e) + '_' + compact(week) + '_' + l : root_(e);
   /* a place marked "same place as" another one stands for that one */
   const place = id => { const p = id && get(id), q = p && p.as && get(p.as); return q ? q.id : id || null; };
-  function inst(e, key, od) {
-    const o = get('o_' + key) || {}; if (o.gone) return null;
+  function inst(e, key, od, ghost) {
+    const o = get('o_' + key) || {}; if (o.gone && !ghost) return null;
     const w = o.when || (od ? Object.assign({}, e.when, { d: od, end: e.when.end ? T.add(od, T.diff(e.when.d, e.when.end)) : undefined }) : e.when), n = get('n_' + key);
     const pick = f => (o[f] != null ? o[f] : e[f]);
     return { key, ev: e.id, od: od || e.when.d, rep: !!e.rep, one: Object.keys(o).some(k => k !== 'id' && o[k] != null), d: w.d, s: w.tbd || w.all ? null : w.s, e: w.tbd || w.all ? null : w.e, tbd: !!w.tbd, all: !!w.all, end: w.all && w.end && w.end > w.d ? w.end : w.d,
@@ -69,10 +69,10 @@
     return (memo[mk] = out.sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : a.key < b.key ? -1 : 1)));
   }
   const on = d => between(d, d);
-  function find(key) {
+  function find(key, ghost) {
     const p = key.split('_');
-    for (const e of all('e').filter(good)) { if (root_(e) !== p[0]) continue; if (!e.rep) return inst(e, key, null);
-      const wk = p[1] ? wide(p[1]) : e.rep.one, l = p[2] || 'a'; if (!wk || !(l in e.rep.days)) continue; const od = T.add(wk, e.rep.days[l]); if (od >= e.when.d && (!e.rep.until || od <= e.rep.until)) return inst(e, key, od); }
+    for (const e of all('e').filter(good)) { if (root_(e) !== p[0]) continue; if (!e.rep) return inst(e, key, null, ghost);
+      const wk = p[1] ? wide(p[1]) : e.rep.one, l = p[2] || 'a'; if (!wk || !(l in e.rep.days)) continue; const od = T.add(wk, e.rep.days[l]); if (od >= e.when.d && (!e.rep.until || od <= e.rep.until)) return inst(e, key, od, ghost); }
     return null;
   }
 
@@ -148,7 +148,7 @@
     }
     const id = 'e_' + U.rid(), n = {}; EV.concat(['x']).forEach(k => { if (e[k] !== undefined) n[k] = e[k]; }); Object.assign(n, ch, { rep, when });
     if (!ch.who) n.root = root_(e);
-    put(e.id, { rep: Object.assign({}, e.rep, { until: T.add(x.od, -1) }) }); put(id, n);
+    const short = Object.assign({}, e.rep, { until: T.add(x.od, -1) }); delete short.cut; put(e.id, { rep: short }); put(id, n);
     if (ch.who) { /* different people from here on: a new event, with the notes and one-date changes brought along */
       const ne = get(id), at = compact(T.monday(x.od)); ids('o').concat(ids('n')).forEach(i => { const p = i.split('_'); if (p[1] !== root_(e) || (p[2] || compact(e.rep.one || '')) < at) return; const c = Object.assign({}, get(i)); delete c.id; if (Object.keys(c).length) put(i[0] + '_' + root_(ne) + '_' + (p[2] ? p[2] + '_' + p[3] : compact(e.rep.one) + '_a'), c); });
       const nk = k => { const p = k.split('_'); return p[0] === root_(e) && (p[1] || compact(e.rep.one || '')) >= at ? root_(ne) + '_' + (p[1] ? p[1] + '_' + p[2] : compact(e.rep.one) + '_a') : null; }, done = {};
@@ -162,11 +162,24 @@
   function remove(x, scope) {
     const e = get(x.ev); if (!e) return;
     if (!e.rep) return put(e.id, { _del: true });
-    if (scope === 'one') return put('o_' + x.key, { gone: true });
+    if (scope === 'one') return put('o_' + x.key, { gone: 'del' });   // just true: that date became an event of its own
     const first = slots(e, e.when.d, T.add(e.when.d, 14))[0], fam = all('e').filter(o => root_(o) === root_(e));
     if (scope === 'all') return fam.forEach(o => put(o.id, { _del: true }));
-    if (first && first[1] >= x.od) put(e.id, { _del: true }); else put(e.id, { rep: Object.assign({}, e.rep, { until: T.add(x.od, -1) }) });
+    if (first && first[1] >= x.od) put(e.id, { _del: true }); else put(e.id, { rep: Object.assign({}, e.rep, { until: T.add(x.od, -1), cut: { at: x.od, u: e.rep.until || '', c: e.rep.cut || null } }) });   // cut: how it was, for deleted(). Any later edit of the repeat drops it.
     fam.forEach(o => { if (o.id !== e.id && o.when.d > x.od) put(o.id, { _del: true }); });
+  }
+  /* what a parent deleted in the last 30 days, newest first: [{id, at, kind: all, later or one, x, from, back()}]. A deleted event keeps
+     its record, driver, packing and note, so putting it back is taking the mark off. What a calendar took away is not in it. */
+  const KEEP = 30 * 864e5, NEAR = 5000;
+  function deleted() {
+    const now = Date.now() + skew, out = [], stamp = (id, f, v) => { const c = cur(id, f); return c && c[0] === v && c[2] !== 'calendar' && now - c[1] < KEEP ? c[1] : 0; };
+    const dead = ids('e').map(id => ({ id, at: stamp(id, '_del', true) })).filter(q => q.at).map(q => { const o = { id: q.id }; Object.keys(base[q.id] || {}).concat(Object.keys(pend).filter(k => k.startsWith(q.id + '|')).map(k => k.slice(q.id.length + 1))).forEach(f => { const v = f === '_del' ? undefined : fit(q.id, f, cur(q.id, f)[0]); if (v !== undefined) o[f] = v; }); return Object.assign(q, { e: o }); }).filter(q => good(q.e));
+    const used = {}, mates = (e, at) => dead.filter(q => !used[q.id] && root_(q.e) === root_(e) && Math.abs(q.at - at) < NEAR), take = l => l.map(q => { used[q.id] = 1; return q.id; }), alive = l => l.forEach(id => put(id, { _del: false }));
+    all('e').filter(good).forEach(e => { const c = e.rep && e.rep.cut; if (!isO(c) || !day(c.at)) return; const at = stamp(e.id, 'rep', cur(e.id, 'rep')[0]); if (!at) return; const l = take(mates(e, at));
+      out.push({ id: e.id, at, kind: 'later', from: c.at, x: inst(e, root_(e), null, true), back() { const r = Object.assign({}, e.rep); delete r.cut; delete r.until; if (day(c.u)) r.until = c.u; if (isO(c.c)) r.cut = c.c; put(e.id, { rep: r }); alive(l); } }); });
+    dead.slice().sort((a, b) => (a.e.when.d < b.e.when.d ? -1 : 1)).forEach(q => { if (used[q.id]) return; const l = take(mates(q.e, q.at)); out.push({ id: q.id, at: q.at, kind: 'all', from: q.e.when.d, x: inst(q.e, root_(q.e), null, true), rep: q.e.rep, back: () => alive(l) }); });
+    ids('o').forEach(id => { const at = stamp(id, 'gone', 'del'), x = at && find(id.slice(2), true); if (x) out.push({ id, at, kind: 'one', from: x.d, x, back: () => put(id, { gone: false }) }); });
+    return out.sort((a, b) => b.at - a.at);
   }
   const callOff = (x, on) => put(x.rep ? 'o_' + x.key : x.ev, { x: !!on });
 
@@ -174,7 +187,7 @@
     carry, place, /* maybe the same game twice, and nobody has said it is two: not a clash */
     asked: (a, b) => [[a, b], [b, a]].some(k => { const f = get('f_' + k[0]), v = f && f.v; return !!v && v.like === 'e_' + k[1] && !(get('z_' + k[0]) || {}).no; }),
     aliases: id => all('p').filter(p => p.as === id),
-    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, create, edit, remove, callOff, pack, slots,
+    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, create, edit, remove, deleted, callOff, pack, slots,
     sport: k => SPORTS.find(s => s[0] === k) || SPORTS[SPORTS.length - 1],
     people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
     color: m => COLORS[((m && +m.c) || 0) % COLORS.length],

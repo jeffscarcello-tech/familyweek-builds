@@ -49,7 +49,7 @@
   function bindBlocks(after) {
     const on = (d, fn) => $$('#sheet [data-' + d + ']').forEach(b => { b.onclick = () => { const x = M.find(b.dataset[d]); if (x) fn(x, b); else after(); }; });
     on('seen', x => { seen(x); after(); }); on('keep', x => { M.put('z_' + x.ev.slice(2), { keep: fOf(x).gone }); after(); }); on('two', x => { M.put('z_' + x.ev.slice(2), { no: true }); after(); });
-    on('drop', x => A().ask('Delete this event?', 'It goes from every phone, with its note, driver and packing.', 'Delete', () => { M.remove(x, 'all'); after(); A().toast('Deleted'); }));
+    on('drop', x => A().ask('Delete this event?', 'It goes from every phone, with its note, driver and packing. For 30 days you can put it back in Settings.', 'Delete', () => { M.remove(x, 'all'); after(); A().toast('Deleted'); }));
     on('same', (x, b) => {
       const t = twinOf(x); if (!t) return after(); ['d', 'k', 'n'].forEach(q => { const a = M.get(q + '_' + x.key); if (a && !M.get(q + '_' + t.key)) { const o = Object.assign({}, a); delete o.id; M.put(q + '_' + t.key, o); } });   // a driver, tick or note already put on the second one
       b.disabled = true; WG.sync.post('cal-same', { ev: x.ev }).then(r => { b.disabled = false; if (!r.ok) A().toast(say(r)); return WG.sync.run().then(after); }).catch(() => { b.disabled = false; A().toast(OFF); });

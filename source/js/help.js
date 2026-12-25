@@ -21,6 +21,7 @@
       ['The time is not known yet', 'Pick <b>TBD</b> under Starts. The event shows at the top of its day until you set a time.', null, 'P'],
       ['Tournaments', 'Pick <b>All day</b> and set the first and last day. It shows on each day. Add each game as its own event when you know the times.', null, 'P'],
       ['Call it off or delete?', '<b>Call it off</b> keeps the event on the list, crossed out, so everyone sees it. <b>Delete</b> takes it away on every phone.', null, 'P'],
+      ['I deleted something by mistake', 'Settings, <b>Recently deleted</b> keeps events for 30 days: whole events, one date, or all later dates of a repeat. <b>Put back</b> returns it to every phone with its driver, packing and note. Events that went with a calendar you removed are not there. Add the calendar again.', ['Open Recently deleted', 'settings', 'bin'], 'P'],
       ['I want to change something', 'Ask a parent. Kids\' phones show the schedule and who is driving. The only thing you can change is your own packing.', null, 'K']
     ]],
     ['drives', 'Drivers and packing', [
