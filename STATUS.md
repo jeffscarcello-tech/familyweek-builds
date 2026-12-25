@@ -6,7 +6,7 @@ Last updated December 24, 2026.
 | What | Where | Version | Check |
 |---|---|---|---|
 | Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t21` (2.2), Worker `l10` | `/api/health` |
-| Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
+| Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
 | Live site | https://whosgotwho.shotpulse.app | app `dec24-t20` (2.1), Worker `l9` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
