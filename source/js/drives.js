@@ -4,7 +4,8 @@
   const me = () => A().st().me.mem, nm = m => (M.get(m) || {}).n || 'Someone', AHEAD = 14, gone = () => { A().closeSheet(); A().toast('That event was deleted on another phone'); A().render(); };
   const one = a => (a.m ? nm(a.m) : a.r);
   const line = x => D.words(x, A().parent());   // who drives, in a few words
-  const lineHtml = x => { const l = line(x), c = A().parent() ? D.clashOf(x) : []; return (l ? '<small class="dr' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + '</small>' : '') + (c.length ? '<small class="dr bad">⚠️ ' + esc(c.map(k => (k.drive ? nm(k.mem) + ' can\'t do both drives' : nm(k.mem) + ' is in two places')).filter((t, i, a) => a.indexOf(t) === i).join('. ')) + '</small>' : ''); };
+  const also = (m, y) => nm(m) + (M.away(y) ? ' is away then' + (M.title(y) === 'Away' ? '' : ' (' + M.title(y) + ')') : ' also has ' + M.title(y) + ' then');
+  const lineHtml = x => { const l = line(x), c = A().parent() ? D.clashOf(x) : []; return (l ? '<small class="dr' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + '</small>' : '') + (c.length ? '<small class="dr bad">⚠️ ' + esc(M.away(x) ? 'Clashes with ' + M.title(D.missed(c[0])) + (c.length > 1 ? ' and ' + (c.length - 1) + ' more' : '') : c.map(k => (D.missed(k) ? nm(k.mem) + ' is away' : k.drive ? nm(k.mem) + ' can\'t do both drives' : nm(k.mem) + ' is in two places')).filter((t, i, a) => a.indexOf(t) === i).join('. ')) + '</small>' : ''); };
   /* the strip on Today and This week */
   function strip(from, to) {
     if (!A().parent()) return ''; const n = D.needs(from, to).length, c = D.clashes(from, to).length; if (!n && !c) return '';
@@ -14,8 +15,8 @@
   /* ---------- the tab ---------- */
   const when = x => T.short(x.d), about = (s, ms) => (s.guess ? 'about ' : '') + T.clock(T.wall(ms).t);
   function clashHtml(c, i) {
-    const m = M.get(c.mem), g = D.suggest(c), row = b => '<button class="item" data-ev="' + esc(b.x.key) + '"><span class="l"><b>' + esc(M.title(b.x) + ' (' + WG.days.names(b.x) + ')') + '</b><small>' + (b.drive ? (b.from === b.s.leave ? 'Leave ' : 'Pick up, leave ') + T.clock(T.wall(b.from).t) + ', back ' + (b.to === b.s.home ? about(b.s, b.to) : T.clock(T.wall(b.to).t)) : 'Be there ' + T.clock(T.wall(b.from).t) + ', ends ' + about(b.s, b.to)) + '</small></span><span class="r">›</span></button>';
-    return '<div class="card clash"><div class="crew"><span>' + WG.days.badge(m, '') + '<span>' + esc(m.n) + (c.a.drive && c.b.drive ? ' can\'t do both drives' : c.drive ? ' can\'t drive and be there' : ' is in two places at once') + '<small class="dim">' + when(c.a.x) + '</small></span></span></div><div class="list flat">' + row(c.a) + row(c.b) + '</div>' +
+    const m = M.get(c.mem), g = D.suggest(c), mx = D.missed(c), hrs = b => (b.s.whole ? 'All day' + (b.x.end > b.x.d ? ', ' + T.short(b.x.d) + ' to ' + T.short(b.x.end) : '') : T.clock(b.x.s) + ' to ' + about(b.s, b.to)), row = b => '<button class="item" data-ev="' + esc(b.x.key) + '"><span class="l"><b>' + esc(M.title(b.x) + ' (' + WG.days.names(b.x) + ')') + '</b><small>' + (M.away(b.x) || b.s.whole ? hrs(b) : b.drive ? (b.from === b.s.leave ? 'Leave ' : 'Pick up, leave ') + T.clock(T.wall(b.from).t) + ', back ' + (b.to === b.s.home ? about(b.s, b.to) : T.clock(T.wall(b.to).t)) : 'Be there ' + T.clock(T.wall(b.from).t) + ', ends ' + about(b.s, b.to)) + '</small></span><span class="r">›</span></button>';
+    return '<div class="card clash"><div class="crew"><span>' + WG.days.badge(m, '') + '<span>' + esc(m.n) + (mx ? ' is away' : c.a.drive && c.b.drive ? ' can\'t do both drives' : c.drive ? ' can\'t drive and be there' : ' is in two places at once') + '<small class="dim">' + when(mx || c.a.x) + '</small></span></span></div><div class="list flat">' + row(c.a) + row(c.b) + '</div>' +
       g.list.map((o, j) => '<button class="btn" data-fix="' + i + '.' + j + '">' + esc(o.text) + '</button>').join('') + g.mine.map(x => '<button class="btn" data-lift="' + esc(x.key) + '">Find a ride for ' + esc(WG.days.names(x)) + '</button>').join('') + (g.list.length || g.mine.length ? '' : '<p class="dim sm">Tap one to move it or call it off.</p>') + '</div>';
   }
   /* an event with "I'll drive" under it while it needs a driver */
@@ -26,7 +27,7 @@
   const range = () => [T.today(), T.add(T.today(), AHEAD - 1)];
   const byDay = (l, f) => { let d = ''; return l.map(x => { const day = x.d < T.today() ? T.today() : x.d, h = day !== d ? '<div class="dayh">' + (T.rel(day) === T.short(day) ? T.name(day) : T.rel(day)) + ' <span>' + (T.rel(day) === T.short(day) || T.rel(day) === T.name(day) ? T.md(day) : T.short(day)) + '</span></div>' : ''; d = day; return h + f(x); }).join(''); };
   function html() {
-    const [a, b] = range(), all = M.between(a, b).filter(x => !x.x && !M.over(x)), need = all.filter(D.need), cl = D.clashes(a, b), sort = l => l.slice().sort((p, q) => (p.d < q.d ? -1 : p.d > q.d ? 1 : 0)), set = sort(all.filter(x => !D.need(x) && line(x) && line(x).ic === '🚗'));
+    const [a, b] = range(), all = M.between(a, b).filter(x => !x.x && !M.away(x) && !M.over(x)), need = all.filter(D.need), cl = D.clashes(a, b), sort = l => l.slice().sort((p, q) => (p.d < q.d ? -1 : p.d > q.d ? 1 : 0)), set = sort(all.filter(x => !D.need(x) && line(x) && line(x).ic === '🚗'));
     return (cl.length ? '<div class="sec">' + U.n(cl.length, 'clash', 'clashes') + '</div>' + cl.slice(0, 20).map(clashHtml).join('') : '') +
       (need.length ? '<div class="sec">' + U.n(need.length, 'drive needs', 'drives need') + ' a driver</div>' + byDay(sort(need), claimCard) : '') +
       (set.length ? '<div class="sec">Covered</div>' + byDay(set, WG.days.card) : '') +
@@ -34,7 +35,7 @@
   }
   /* "I'll drive": the part nobody has */
   function claim(x, m) { const n = D.need(x); D.set(x.key, n === 'home' ? { b: { m } } : n === 'there' ? { a: { m }, b: D.plan(x).b ? undefined : { same: 1 } } : { a: { m }, b: { same: 1 } }, me()); said(x, m); }
-  function said(x, m) { const y = M.find(x.key), c = y && D.clashFor(m, y, {}); A().render(); A().toast(c ? 'Saved, but ' + nm(m) + ' also has ' + M.title(c) + ' then' : nm(m) + ' drives'); }
+  function said(x, m) { const y = M.find(x.key), c = y && D.clashFor(m, y, {}); A().render(); A().toast(c ? 'Saved, but ' + also(m, c) : nm(m) + ' drives'); }
   function bind(root) {
     const all = (s, f) => root.querySelectorAll('[data-' + s + ']').forEach(b => { b.onclick = () => f(b.dataset[s], b); }), get = k => { const x = M.find(k); if (!x) gone(); return x; }, r = range(), cl = root.querySelector('[data-fix]') ? D.clashes(r[0], r[1]).map(c => D.suggest(c).list) : [];
     all('mine', k => { const x = get(k); if (x) claim(x, me()); }); all('pick', k => { const x = get(k); if (x) pick(x, D.need(x) === 'home' ? 'b' : 'a'); }); all('lift', k => { const x = get(k); if (x) lift(x, 'a', () => A().closeSheet()); });
@@ -44,9 +45,11 @@
 
   /* ---------- on an event's pop-up ---------- */
   function section(x) {
+    const why = k => '<p class="drv bad">⚠️ ' + esc(M.away(x) ? nm(k.mem) + ' has ' + M.title(D.missed(k)) + ' on ' + when(D.missed(k)) : also(k.mem, k.a.x.key === x.key ? k.b.x : k.a.x)) + '</p>';
     const par = A().parent(), l = line(x) || (par && !x.x ? { ic: '🏠', t: 'No drive needed' } : null), q = D.plan(x), c = par ? D.clashOf(x) : []; let h = '';
+    if (M.away(x)) return c.slice(0, 5).map(why).join('') + (c.length > 5 ? '<p class="drv bad">And ' + (c.length - 5) + ' more in Drives</p>' : '');
     if (l) {
-      h += '<div class="lb">Who is driving</div><p class="drv' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + (q.src === 'auto' ? ' (going anyway)' : '') + '</p>' + c.map(k => '<p class="drv bad">⚠️ ' + esc(nm(k.mem) + ' also has ' + M.title(k.a.x.key === x.key ? k.b.x : k.a.x) + ' then') + '</p>').join('');
+      h += '<div class="lb">Who is driving</div><p class="drv' + (l.bad ? ' bad' : '') + '">' + l.ic + ' ' + esc(l.t) + (q.src === 'auto' ? ' (going anyway)' : '') + '</p>' + c.map(why).join('');
       if (par && !M.over(x)) {
         const n = D.need(x), can = D.canDrive(M.get(me())), full = q.a && !q.a.n && !q.split; h += '<div class="row">' + (n && can ? '<button class="btn pri" id="drMe">I\'ll drive' + ({ home: ' home', there: ' there' }[n] || '') + '</button>' : '') + '<button class="btn" id="drPick">' + (n === 'both' ? 'Someone else' : 'Change') + '</button></div>';
         if (full) h += '<div class="row"><button class="btn" id="drOff">Drop-off only</button><button class="btn" id="drHome">Someone else drives home</button></div>'; else if (q.split && q.a) h += '<div class="row"><button class="btn" id="drBoth">' + esc(q.a.r ? 'Same ride both ways' : one(q.a) + ' drives both ways') + '</button>' + (q.b ? '<button class="btn" id="drHome">Change who drives home</button>' : '') + '</div>';
@@ -66,9 +69,9 @@
   function pick(x, leg, back) {
     const q = D.plan(x), cur = leg === 'b' ? (q.split ? q.b : null) : q.a, bk = back || (() => A().closeSheet()), full = leg === 'a' && !(q.split && q.b);
     const item = (v, pic, t, s, on) => '<button class="item" data-dr="' + v + '"' + (on ? ' aria-pressed="true"' : '') + '>' + pic + '<span class="l"><b>' + esc(t) + '</b>' + (s ? '<small' + (s[1] ? ' class="bad"' : '') + '>' + esc(s[0]) + '</small>' : '') + '</span><span class="r">' + (on ? '✓' : '') + '</span></button>', ic = e => '<span class="sgic" aria-hidden="true">' + e + '</span>';
-    const busy = m => { if (!x.s) return null; const t = { [x.key]: leg === 'b' ? { a: q.a || {}, b: { m } } : { a: { m }, b: full ? { same: 1 } : q.b } }, c = D.clashFor(m, x, t); return c ? ['Busy with ' + M.title(c) + ' (' + WG.days.names(c) + ')', 1] : ['Free then']; };
+    const busy = m => { const t = { [x.key]: leg === 'b' ? { a: q.a || {}, b: { m } } : { a: { m }, b: full ? { same: 1 } : q.b } }, c = D.clashFor(m, x, t); return c ? [M.away(c) ? 'Away then' + (M.title(c) === 'Away' ? '' : ' (' + M.title(c) + ')') : 'Busy with ' + M.title(c) + ' (' + WG.days.names(c) + ')', 1] : x.s ? ['Free then'] : null; };
     A().sheet('<h3>' + (leg === 'b' ? 'Who drives home?' : 'Who drives' + (full ? '?' : ' there?')) + '</h3><p class="dim">' + esc(M.title(x)) + ', ' + when(x) + '</p><div class="list flat">' + D.drivers().map(m => item(m.id, WG.avatar.av(m.n, M.color(m), m.look), m.n, busy(m.id), cur && cur.m === m.id)).join('') + item('ride', ic('🚙'), 'Getting a ride with…', cur && cur.r ? [cur.r] : null, cur && cur.r) + (leg === 'a' ? item('none', ic('🏠'), 'No drive needed', null, cur && cur.n) : '') + item('nobody', ic('❔'), 'Nobody yet', null, !cur && q.src === 'own') + '</div><button class="btn" id="drNo" style="margin-top:12px">Cancel</button>', { x: bk });
-    $('#drNo').onclick = bk; $$('[data-dr]').forEach(b => { b.onclick = () => { if (!M.find(x.key)) return gone(); const v = b.dataset.dr; if (v === 'ride') return lift(x, leg, bk); const a = v === 'none' ? { n: 1 } : v === 'nobody' ? {} : { m: v }; save(x, leg, a, full); A().render(); bk(); if (a.m) { const y = M.find(x.key), c = D.clashFor(a.m, y, {}); A().toast(c ? 'Saved, but ' + nm(a.m) + ' also has ' + M.title(c) + ' then' : 'Saved'); } }; });
+    $('#drNo').onclick = bk; $$('[data-dr]').forEach(b => { b.onclick = () => { if (!M.find(x.key)) return gone(); const v = b.dataset.dr; if (v === 'ride') return lift(x, leg, bk); const a = v === 'none' ? { n: 1 } : v === 'nobody' ? {} : { m: v }; save(x, leg, a, full); A().render(); bk(); if (a.m) { const y = M.find(x.key), c = D.clashFor(a.m, y, {}); A().toast(c ? 'Saved, but ' + also(a.m, c) : 'Saved'); } }; });
   }
   function save(x, leg, a, full) { const q = D.plan(x); D.set(x.key, leg === 'b' ? Object.assign(q.src === 'own' || !q.a ? {} : { a: q.a }, { b: a }) : full || a.n || (!a.m && !a.r) ? { a, b: { same: 1 } } : { a }, me()); }
   function lift(x, leg, back) {

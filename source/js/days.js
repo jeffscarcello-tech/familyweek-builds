@@ -25,14 +25,16 @@
     if (x.note) a.push('📝 ' + x.note);
     return a;
   }
+  const hours = x => (x.s ? T.clock(x.s) + (x.e ? ' to ' + T.clock(x.e) : '') : 'All day' + (x.end > x.d ? ', until ' + T.short(x.end) : ''));
   function card(x) {
+    if (M.away(x)) return '<button class="ev aw' + (M.over(x) ? ' done' : '') + '" data-ev="' + U.esc(x.key) + '" style="--c:' + stripe(x) + '">' + avs(x) + '<span class="l"><b>' + U.esc(names(x) + ': ' + M.title(x)) + '</b><small>' + hours(x).replace(/ (am|pm)\b/g, '&nbsp;$1') + '</small>' + (M.over(x) ? '' : WG.drives.lineHtml(x)) + '</span></button>';
     const t = M.times(x), done = M.over(x) && !x.x;
     return '<button class="ev' + (x.x ? ' x' : '') + (done ? ' done' : '') + '" data-ev="' + U.esc(x.key) + '" style="--c:' + stripe(x) + '">' + avs(x) + '<span class="l"><b>' + U.esc(M.title(x)) + '</b>' + lines(x, t).map(l => '<small>' + U.esc(l).replace(/ (am|pm)\b/g, '&nbsp;$1') + '</small>').join('') + (done ? '' : WG.cal.lineHtml(x) + WG.drives.lineHtml(x) + WG.drives.packLine(x)) + '</span><span class="t">' + (done ? '<b class="w">Done</b>' : right(x, t)) + '</span></button>';
   }
   /* the next time someone has to leave, looking a week ahead */
   function next() {
     const n = T.now(), d = T.today(); let best = null;
-    M.between(d, T.add(d, 7)).forEach(x => { if (x.x || !x.s) return; const t = M.times(x), at = t.leave != null ? t.leave : t.start; if (at + 5 * 60000 >= n && (!best || at < best.at)) best = { x, t, at }; });
+    M.between(d, T.add(d, 7)).forEach(x => { if (x.x || !x.s || M.away(x)) return; const t = M.times(x), at = t.leave != null ? t.leave : t.start; if (at + 5 * 60000 >= n && (!best || at < best.at)) best = { x, t, at }; });
     if (!best) return ''; const w = T.wall(best.at), left = Math.round((best.at - n) / 60000), go = best.t.leave != null, same = w.d === d, p = best.x.p && M.get(best.x.p), dl = WG.drives.line(best.x);
     /* everyone leaving within 10 minutes of that is part of it */
     return '<button class="next" data-ev="' + U.esc(best.x.key) + '"><small>' + (go ? (left <= 0 ? 'Time to leave' : 'Next, leave at') : 'Next, starts at') + '</small><span class="big">' + T.clock(w.t) + '</span><span class="in">' + (left <= 0 ? 'Now' : same || left < 180 ? 'In ' + T.mins(left) : T.rel(w.d)) + '</span><span class="wh">' + avs(best.x).replace(' many', '') + '<span>' + U.esc(names(best.x) + ': ' + M.title(best.x) + (p ? ' at ' + p.n : '')) + '</span></span>' + (dl ? '<span class="who2">' + dl.ic + ' ' + U.esc(dl.t) + '</span>' : '') + '</button>';
@@ -52,7 +54,7 @@
   const none = () => 'Nothing on' + (who ? ' for ' + U.esc(M.get(who).n) : '') + '.';
   /* what is still to come, only the days that have something */
   function coming() {
-    const d = T.today(), l = only(M.between(d, T.add(d, AHEAD))).filter(x => (prac || (x.kd !== 'practice' && x.kd !== 'workout')) && (x.x ? x.end >= d : !M.over(x))).map(x => [x.d < d ? d : x.d, x]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); let day = '';
+    const d = T.today(), l = only(M.between(d, T.add(d, AHEAD))).filter(x => (prac || (x.kd !== 'practice' && x.kd !== 'workout' && !(M.away(x) && x.rep))) && (x.x ? x.end >= d : !M.over(x))).map(x => [x.d < d ? d : x.d, x]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); let day = '';
     return '<div class="seg" id="wkK"><button' + press(!prac) + '>No practices</button><button' + press(prac) + '>Everything</button></div>' +
       (l.length ? l.slice(0, many).map(o => { const h = o[0] !== day, r = T.rel(o[0]); day = o[0]; return (h ? '<div class="dayh">' + (/^(Today|Tomorrow)$/.test(r) ? r : T.name(day)) + ' <span>' + T.md(day) + '</span></div>' : '') + card(o[1]); }).join('') : '<p class="none">' + (prac ? 'Nothing coming up' + (who ? ' for ' + U.esc(M.get(who).n) : '') + '.' : 'No games or tournaments coming up' + (who ? ' for ' + U.esc(M.get(who).n) : '') + '. Tap Everything to see practices too.') + '</p>') +
       (l.length > many ? '<button class="btn" id="wkMore" style="margin-top:12px">Show more</button>' : '');

@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l8';
+const LOADER = 'l9';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -389,7 +389,7 @@ async function reconcile(db, src, cfg, list, part) {
   const link = (k, base, ev) => st.push(db.prepare('INSERT INTO srcev (src, k, base, ev, miss) VALUES (?1, ?2, ?3, ?4, 0) ON CONFLICT(src, k) DO UPDATE SET ev = excluded.ev, miss = 0').bind(src.id, k, base, ev));
   const here = {}; list.forEach(i => { here[i.k] = 1; }); const lost = rows.filter(r => !here[r.k] && live(r)), bases = {}; rows.forEach(r => { bases[r.base] = 1; });
   const mineF = ev => { const v = val('f_' + ev.slice(2), 'v'); return !v || v.src === src.id || !rec['c_' + v.src] || val('c_' + v.src, '_del') ? 1 : 0; };
-  const singles = {}, spot = (w, t) => w.d + (w.s || (norm(t) ? '|' + norm(t) : '')); Object.keys(rec).forEach(id => { const w = val(id, 'when'); if (id[0] !== 'e' || !w || val(id, 'rep') || val(id, '_del')) return; const k = spot(w, val(id, 't')); if (k !== w.d) (singles[k] = singles[k] || []).push(id); });
+  const singles = {}, spot = (w, t) => w.d + (w.s || (norm(t) ? '|' + norm(t) : '')); Object.keys(rec).forEach(id => { const w = val(id, 'when'); if (id[0] !== 'e' || !w || val(id, 'kd') === 'away' || val(id, 'rep') || val(id, '_del')) return; const k = spot(w, val(id, 't')); if (k !== w.d) (singles[k] = singles[k] || []).push(id); });
   const ours = id => (val(id, 'sp') || 'other') === cfg.sp && (val(id, 'who') || []).some(m => cfg.who.indexOf(m) >= 0), mins = s => +s.slice(0, 2) * 60 + +s.slice(3);
   /* not surely the same game, but close: parents are asked. Either it went missing here and came back with another ID and time, or another calendar (or a parent) has it within the hour. */
   const like = it => {

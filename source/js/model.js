@@ -80,13 +80,15 @@
   const early = sp => { const s = get('s_main'), v = s && s.early && s.early[sp]; return v != null ? v : (SPORTS.find(x => x[0] === sp) || SPORTS[SPORTS.length - 1])[3]; };
   function times(x) {
     if (!x.s) return { why: x.tbd ? 'tbd' : 'all' };
-    const start = T.at(x.d, x.s), ea = x.early != null ? x.early : early(x.sp), arrive = start - ea * 60000, p = x.p && get(x.p);
+    const start = T.at(x.d, x.s), ea = away(x) ? 0 : x.early != null ? x.early : early(x.sp), arrive = start - ea * 60000, p = x.p && get(x.p);
     let end = x.e ? T.at(x.d, x.e) : null; if (end != null && end <= start) end = T.at(T.add(x.d, 1), x.e);   // ends after midnight
     const o = { start, arrive, early: ea, end, drive: p && p.m != null ? p.m : null }; if (!p) o.why = 'place'; else if (p.m == null) o.why = 'drive'; else o.leave = arrive - p.m * 60000;
     return o;
   }
   const over = x => { const n = T.now(); if (!x.s) return x.end < T.today(); const t = times(x); return (t.end || t.start + 2 * 3600000) < n; };
-  const title = x => x.t || (x.sp === 'other' ? (x.kd === 'other' ? 'Event' : KINDS.find(k => k[0] === x.kd)[1]) : (SPORTS.find(s => s[0] === x.sp) || SPORTS[SPORTS.length - 1])[1] + (x.kd === 'other' ? '' : ' ' + (KINDS.find(k => k[0] === x.kd) || KINDS[KINDS.length - 1])[1].toLowerCase()));
+  /* time away (at work, out of town) is an event of the kind 'away': no place, no drive, no packing, only somebody who is not there */
+  const away = x => x.kd === 'away';
+  const title = x => x.t || (away(x) ? 'Away' : x.sp === 'other' ? (x.kd === 'other' ? 'Event' : KINDS.find(k => k[0] === x.kd)[1]) : (SPORTS.find(s => s[0] === x.sp) || SPORTS[SPORTS.length - 1])[1] + (x.kd === 'other' ? '' : ' ' + (KINDS.find(k => k[0] === x.kd) || KINDS[KINDS.length - 1])[1].toLowerCase()));
 
   /* ---------- changing events ---------- */
   const EV = ['who', 'sp', 'kd', 't', 'p', 'when', 'early', 'rep'];
@@ -187,7 +189,7 @@
     carry, place, /* maybe the same game twice, and nobody has said it is two: not a clash */
     asked: (a, b) => [[a, b], [b, a]].some(k => { const f = get('f_' + k[0]), v = f && f.v; return !!v && v.like === 'e_' + k[1] && !(get('z_' + k[0]) || {}).no; }),
     aliases: id => all('p').filter(p => p.as === id),
-    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, create, edit, remove, deleted, callOff, pack, slots,
+    SPORTS, KINDS, COLORS, get, all, put, between, on, find, times, early, over, title, away, create, edit, remove, deleted, callOff, pack, slots,
     sport: k => SPORTS.find(s => s[0] === k) || SPORTS[SPORTS.length - 1],
     people: () => all('m').sort((a, b) => (a.role === 'parent' ? 0 : 1) - (b.role === 'parent' ? 0 : 1) || (a.o || 0) - (b.o || 0) || (a.id < b.id ? -1 : 1)),
     color: m => COLORS[((m && +m.c) || 0) % COLORS.length],

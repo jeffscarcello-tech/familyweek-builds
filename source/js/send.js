@@ -14,7 +14,7 @@
   }
 
   /* a whole day for the people picked (ids), or for everybody (null). Without notes, called-off events or map links; the address is there. */
-  const dayOf = (d, ids) => M.on(d).filter(x => !x.x && x.who.length && (!ids || x.who.some(m => ids.indexOf(m) >= 0)));
+  const dayOf = (d, ids) => M.on(d).filter(x => !x.x && !M.away(x) && x.who.length && (!ids || x.who.some(m => ids.indexOf(m) >= 0)));
   function dayText(d, ids) {
     const l = dayOf(d, ids).map(x => { const t = M.times(x), p = x.p && M.get(x.p), q = WG.duty.plan(x), a = q.a && q.a.r, b = q.b && q.b.r, w = x.who.filter(m => !ids || ids.indexOf(m) >= 0).map(m => M.get(m).n), o = [U.list(w) + ': ' + M.title(x)];
       o.push(x.all ? 'All day' : x.tbd ? 'Time not known yet' : T.clock(x.s) + (x.e ? ' to ' + T.clock(x.e) : '') + (t.early ? ', be there by ' + T.clock(T.wall(t.arrive).t) : '')); if (p) o.push(p.n + (p.a ? ', ' + p.a : ''));
