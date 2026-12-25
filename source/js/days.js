@@ -64,12 +64,12 @@
     if (ahead) return picks() + coming();
     const a = T.add(T.today(), off * 7), days = Array.from({ length: 7 }, (_, i) => T.add(a, i));
     return picks() + '<div class="wkn"><button class="btn" id="wkP" aria-label="Earlier week">‹</button><b>' + (off === 0 ? 'Next 7 days' : T.md(a) + ' to ' + T.md(days[6])) + '</b><button class="btn" id="wkN" aria-label="Later week">›</button></div>' + (off ? '<button class="btn" id="wkT">Back to this week</button>' : '') + WG.cal.strip() + WG.drives.strip(a, days[6]) +
-      days.map(d => { const l = only(M.on(d)), r = T.rel(d); return '<div class="dayh">' + (r === T.short(d) ? T.name(d) : r) + ' <span>' + (r === T.short(d) || r === T.name(d) ? T.md(d) : T.short(d)) + '</span>' + WG.send.dayBtn(d) + '</div>' + (l.length ? l.map(card).join('') : '<p class="none">' + none() + '</p>'); }).join('');
+      days.map(d => { const l = only(M.on(d)), r = T.rel(d); return '<div class="dayh">' + (r === T.short(d) ? T.name(d) : r) + ' <span>' + (r === T.short(d) || r === T.name(d) ? T.md(d) : T.short(d)) + '</span>' + WG.send.dayBtn(d) + '</div>' + (l.length ? l.map(card).join('') : '<p class="none">' + none() + '</p>'); }).join('') + WG.fridge.btn(a);
   }
   function bind(root) {
     WG.drives.bind(root); WG.cal.bindStrip(); WG.send.bindStrip(); WG.send.bindDays(root);
     root.querySelectorAll('[data-ev]').forEach(b => { b.onclick = () => WG.events.detail(b.dataset.ev); });
-    WG.start.bind(root); WG.find.bind(); WG.roads.bind();
+    WG.start.bind(root); WG.find.bind(); WG.roads.bind(); WG.fridge.bind();
     const go = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { off = f(); WG.app.render(true); }; };
     go('wkP', () => off - 1); go('wkN', () => off + 1); go('wkT', () => 0);
     root.querySelectorAll('[data-pf]').forEach(b => { b.onclick = () => { who = b.dataset.pf || null; many = STEP; again('[data-pf="' + b.dataset.pf + '"]'); }; });
