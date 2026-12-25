@@ -1,6 +1,8 @@
 /* Today and This week: who is where, when to leave. */
 (function () {
-  const WG = window.WG, M = WG.m, T = WG.t, U = WG.u; let off = 0;
+  const WG = window.WG, M = WG.m, T = WG.t, U = WG.u, AHEAD = 180, STEP = 30;
+  /* This week: weeks away, one person only, the list of what is coming up, with practices, how many of it. All back to normal when the tab is tapped or left. */
+  let off = 0, who = null, ahead = false, prac = false, many = STEP;
   const parent = () => WG.app.parent();
   const badge = (m, sp) => WG.avatar.av(m.n, M.color(m), m.look ? WG.avatar.dress(m.look, sp) : null);
   const crew = x => x.who.map(M.get).filter(Boolean);
@@ -41,10 +43,25 @@
       (list.length ? list.map(WG.drives.claimCard).join('') : '<p class="none">' + (M.all('e').length || !parent() ? 'Nothing on today.' : 'No events yet. Example: “Hockey practice, leave 4:55 pm”.') + '</p>') +
       (later.length ? '<div class="dayh">Tomorrow <span>' + T.short(tom) + '</span>' + WG.send.dayBtn(tom) + '</div>' + later.map(WG.drives.claimCard).join('') : '') + WG.start.html(false);
   }
+  const only = l => (who ? l.filter(x => x.who.indexOf(who) >= 0) : l), press = on => ' aria-pressed="' + !!on + '"';
+  function picks() {
+    const l = parent() ? M.people() : []; if (who && !l.some(m => m.id === who)) who = null;
+    return (l.length > 1 ? '<div class="pf" role="group" aria-label="Whose events">' + [['', 'All', '<span class="av" aria-hidden="true">👪</span>']].concat(l.map(m => [m.id, m.n, badge(m, '')])).map(o => '<button data-pf="' + o[0] + '"' + press((who || '') === o[0]) + ' aria-label="' + (o[0] ? 'Only ' + U.esc(o[1]) : 'Everybody') + '">' + o[2] + '<span class="nm">' + U.esc(o[1]) + '</span></button>').join('') + '</div>' : '') +
+      '<div class="seg" id="wkM"><button' + press(!ahead) + '>Week</button><button' + press(ahead) + '>Coming up</button></div>';
+  }
+  const none = () => 'Nothing on' + (who ? ' for ' + U.esc(M.get(who).n) : '') + '.';
+  /* what is still to come, only the days that have something */
+  function coming() {
+    const d = T.today(), l = only(M.between(d, T.add(d, AHEAD))).filter(x => (prac || (x.kd !== 'practice' && x.kd !== 'workout')) && (x.x ? x.end >= d : !M.over(x))).map(x => [x.d < d ? d : x.d, x]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)); let day = '';
+    return '<div class="seg" id="wkK"><button' + press(!prac) + '>No practices</button><button' + press(prac) + '>Everything</button></div>' +
+      (l.length ? l.slice(0, many).map(o => { const h = o[0] !== day, r = T.rel(o[0]); day = o[0]; return (h ? '<div class="dayh">' + (/^(Today|Tomorrow)$/.test(r) ? r : T.name(day)) + ' <span>' + T.md(day) + '</span></div>' : '') + card(o[1]); }).join('') : '<p class="none">' + (prac ? 'Nothing coming up' + (who ? ' for ' + U.esc(M.get(who).n) : '') + '.' : 'No games or tournaments coming up' + (who ? ' for ' + U.esc(M.get(who).n) : '') + '. Tap Everything to see practices too.') + '</p>') +
+      (l.length > many ? '<button class="btn" id="wkMore" style="margin-top:12px">Show more</button>' : '');
+  }
   function week() {
+    if (ahead) return picks() + coming();
     const a = T.add(T.today(), off * 7), days = Array.from({ length: 7 }, (_, i) => T.add(a, i));
-    return '<div class="wkn"><button class="btn" id="wkP" aria-label="Earlier week">‹</button><b>' + (off === 0 ? 'Next 7 days' : T.md(a) + ' to ' + T.md(days[6])) + '</b><button class="btn" id="wkN" aria-label="Later week">›</button></div>' + (off ? '<button class="btn" id="wkT">Back to this week</button>' : '') + WG.cal.strip() + WG.drives.strip(a, days[6]) +
-      days.map(d => { const l = M.on(d), r = T.rel(d); return '<div class="dayh">' + (r === T.short(d) ? T.name(d) : r) + ' <span>' + (r === T.short(d) || r === T.name(d) ? T.md(d) : T.short(d)) + '</span>' + WG.send.dayBtn(d) + '</div>' + (l.length ? l.map(card).join('') : '<p class="none">Nothing on.</p>'); }).join('');
+    return picks() + '<div class="wkn"><button class="btn" id="wkP" aria-label="Earlier week">‹</button><b>' + (off === 0 ? 'Next 7 days' : T.md(a) + ' to ' + T.md(days[6])) + '</b><button class="btn" id="wkN" aria-label="Later week">›</button></div>' + (off ? '<button class="btn" id="wkT">Back to this week</button>' : '') + WG.cal.strip() + WG.drives.strip(a, days[6]) +
+      days.map(d => { const l = only(M.on(d)), r = T.rel(d); return '<div class="dayh">' + (r === T.short(d) ? T.name(d) : r) + ' <span>' + (r === T.short(d) || r === T.name(d) ? T.md(d) : T.short(d)) + '</span>' + WG.send.dayBtn(d) + '</div>' + (l.length ? l.map(card).join('') : '<p class="none">' + none() + '</p>'); }).join('');
   }
   function bind(root) {
     WG.drives.bind(root); WG.cal.bindStrip(); WG.send.bindStrip(); WG.send.bindDays(root);
@@ -52,6 +69,11 @@
     WG.start.bind(root);
     const go = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = () => { off = f(); WG.app.render(true); }; };
     go('wkP', () => off - 1); go('wkN', () => off + 1); go('wkT', () => 0);
+    root.querySelectorAll('[data-pf]').forEach(b => { b.onclick = () => { who = b.dataset.pf || null; many = STEP; again('[data-pf="' + b.dataset.pf + '"]'); }; });
+    const seg = (id, f) => root.querySelectorAll('#' + id + ' button').forEach((b, i) => { b.onclick = () => { f(!!i); many = STEP; again('#' + id + ' button:nth-child(' + (i + 1) + ')'); }; }); seg('wkM', v => { ahead = v; }); seg('wkK', v => { prac = v; });
+    const mo = document.getElementById('wkMore'); if (mo) mo.onclick = () => { many += STEP; WG.app.render(); };
   }
-  WG.days = { card, today, week, bind, badge, crew, names, leaveText, reset: () => { off = 0; } };
+  /* VoiceOver and the keyboard stay on the button that was tapped */
+  const again = s => { WG.app.render(true); const b = document.querySelector(s); if (b) b.focus({ preventScroll: true }); };
+  WG.days = { card, today, week, bind, badge, crew, names, leaveText, who: () => who, reset: () => { off = 0; who = null; ahead = prac = false; many = STEP; } };
 })();
