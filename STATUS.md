@@ -5,18 +5,20 @@ Last updated December 24, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t19` (2.0), Worker `l9` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec24-t20` (2.1), Worker `l9` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u1` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t19` (2.0, same file as the test site), Worker `l9` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec24-t19` (2.0), Worker `l9` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the site Worker every 15 minutes: calendars at :15 and :45, emails every time), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `dec..-t20` or later, Worker `l10`, updater `u3`.
+App `dec..-t21` or later, Worker `l10`, updater `u3`.
 
 ## Done
+**`dec24-t20`, version 2.1:** Who does the driving (bottom of Drives, `js/tally.js`): drives and road time per person, and rides from others, last 4 weeks or next 2. App only, worked out on the phone. 5,047 local checks.
+
 **`dec24-t19`, version 2.0:** Find (magnifying glass on This week, `js/find.js`): events a year back and a year ahead by team, place, person, month or note. Works on the phone's own copy, so nothing typed is sent. App only. 5,013 local checks.
 
 **`dec24-t18`, version 1.9:** Add another on an event (same weekday, a week on; driver, packing and note are not copied) and Add a game on a tournament, which now lists its games. App only. 4,942 local checks.
@@ -72,7 +74,7 @@ Not tested: a real iPhone or Safari, the Home Screen app, a real rink signal, Vo
 - Optional: the GitHub webhook. Without it, updates install within 5 minutes.
 
 ## To ask for later
-- Nothing.
+- Putting `dec24-t20` (2.1) on the live site. App only.
 
 ## Know this
 - The "Weekly app health check" (Mondays 6:36 am) covers the live site, the test site and the updater since December 24, 2026.

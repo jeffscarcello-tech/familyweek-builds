@@ -31,12 +31,13 @@
     return (cl.length ? '<div class="sec">' + U.n(cl.length, 'clash', 'clashes') + '</div>' + cl.slice(0, 20).map(clashHtml).join('') : '') +
       (need.length ? '<div class="sec">' + U.n(need.length, 'drive needs', 'drives need') + ' a driver</div>' + byDay(sort(need), claimCard) : '') +
       (set.length ? '<div class="sec">Covered</div>' + byDay(set, WG.days.card) : '') +
-      (all.length ? (need.length || cl.length ? '' : '<p class="none">Every drive in the next two weeks has a driver.</p>') : '<p class="none">No drives in the next two weeks. Example: “Hockey practice, Pat drives, leave 4:55 pm”.</p>');
+      (all.length ? (need.length || cl.length ? '' : '<p class="none">Every drive in the next two weeks has a driver.</p>') : '<p class="none">No drives in the next two weeks. Example: “Hockey practice, Pat drives, leave 4:55 pm”.</p>') + WG.tally.btn();
   }
   /* "I'll drive": the part nobody has */
   function claim(x, m) { const n = D.need(x); D.set(x.key, n === 'home' ? { b: { m } } : n === 'there' ? { a: { m }, b: D.plan(x).b ? undefined : { same: 1 } } : { a: { m }, b: { same: 1 } }, me()); said(x, m); }
   function said(x, m) { const y = M.find(x.key), c = y && D.clashFor(m, y, {}); A().render(); A().toast(c ? 'Saved, but ' + also(m, c) : nm(m) + ' drives'); }
   function bind(root) {
+    WG.tally.bind();
     const all = (s, f) => root.querySelectorAll('[data-' + s + ']').forEach(b => { b.onclick = () => f(b.dataset[s], b); }), get = k => { const x = M.find(k); if (!x) gone(); return x; }, r = range(), cl = root.querySelector('[data-fix]') ? D.clashes(r[0], r[1]).map(c => D.suggest(c).list) : [];
     all('mine', k => { const x = get(k); if (x) claim(x, me()); }); all('pick', k => { const x = get(k); if (x) pick(x, D.need(x) === 'home' ? 'b' : 'a'); }); all('lift', k => { const x = get(k); if (x) lift(x, 'a', () => A().closeSheet()); });
     all('fix', k => { const [i, j] = k.split('.'); D.apply(cl[i][j].t, me()); A().render(); A().toast(cl[i][j].text); }); if ($('#toDr')) $('#toDr').onclick = () => A().go('drives');

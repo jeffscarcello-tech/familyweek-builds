@@ -40,6 +40,7 @@
       ['There is no end time. How long is it?', 'For clashes, hockey counts as 75 min, rowing 90 min, volleyball 2 hours, cycling 90 min and anything else 1 hour. Those times say “about”. Set an end time to be exact.', null, 'P'],
       ['Someone took my drive', 'Today tells you, and who has it now. If two people take the same drive, the last one to tap has it.', null, 'P'],
       ['Who can drive?', 'Parents, unless you change it. Settings, <b>Family</b>, tap a person, then <b>Can drive the others</b>. A driver who is going to the event anyway is picked by itself.', ['Open Family', 'settings', 'people'], 'P'],
+      ['Who does most of the driving?', 'At the bottom of <b>Drives</b>, tap <b>Who does the driving</b>. It counts the drives and about how long they took, for the last 4 weeks or the next 2. It also counts the rides other people gave, so you know who to thank.', null, 'P'],
       ['Packing lists', 'Tap an event, then <b>Packing</b>, and tick things off. Add extras for that one event there. Each sport\'s list is in Settings, <b>Packing lists</b>.', ['Open Packing lists', 'settings', 'packs'], 'P'],
       ['Tick off my packing', 'Tap your event, then <b>Packing</b>. Tap each thing when it is in the bag. Your parents can see how far you are.', null, 'K']
     ]],
