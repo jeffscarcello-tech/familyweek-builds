@@ -19,7 +19,7 @@
   const drv = v => (isO(v) ? v : undefined), whole = v => (isO(v) ? lean(Object.keys(v).reduce((o, k) => { o[k] = mins(v[k]); return o; }, {})) : undefined);
   const kin = v => (isO(v) ? { n: (list(v.n) || []).map(t => t.trim().slice(0, 30)).filter((t, i, l) => t && l.indexOf(t) === i).slice(0, 6), m: Math.min(mins(v.m) || 0, 120) } : undefined);   // others taken along: names, and minutes more each way
   const FIT = { m: { n: text, role: text, look: drv, sports: list }, p: { n: text, a: text, as: text, m: mins }, e: { t: text, sp: text, kd: text, p: text, root: text, who: list, early: mins, when, rep }, o: { t: text, sp: text, kd: text, p: text, early: mins, when },
-    n: { t: text }, s: { early: whole }, d: { a: drv, b: drv, with: kin, withs: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], kin(q[2]) || null]) : undefined), all: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], drv(q[2]) || null, drv(q[3]) || null]) : undefined) }, i: { t: text, sp: text, k: text } };
+    n: { t: text }, s: { early: whole }, j: { k: text, t: text, m: text, r: text }, d: { a: drv, b: drv, go: v => (isO(v) && (v.s === 'out' || v.s === 'got') && typeof v.m === 'string' && typeof v.at === 'number' && v.at > 0 && v.at < 8e12 ? { s: v.s, m: v.m, at: v.at } : undefined), with: kin, withs: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], kin(q[2]) || null]) : undefined), all: v => (Array.isArray(v) ? v.filter(q => Array.isArray(q) && day(q[0]) && typeof q[1] === 'string').map(q => [q[0], q[1], drv(q[2]) || null, drv(q[3]) || null]) : undefined) }, i: { t: text, sp: text, k: text } };
   const fit = (id, f, v) => { const c = v != null && FIT[id[0]] && FIT[id[0]][f]; return c ? c(v) : v; };
   function get(id) {
     if (memo[id] !== undefined) return memo[id];
@@ -117,7 +117,7 @@
   /* a date that becomes another event brings its driver, packing ticks and extras along */
   function carry(from, to) {
     ['d', 'k'].forEach(k => { const c = Object.assign({}, get(k + '_' + from)); delete c.id; delete c.all; delete c.withs; if (Object.keys(c).length) put(k + '_' + to, c); });
-    all('i').forEach(i => { if (i.k === from) put(i.id, { k: to }); });
+    all('i').concat(all('j')).forEach(i => { if (i.k === from) put(i.id, { k: to }); });
   }
   const newRep = (e, days, until) => { const r = { days: letters(e.rep && e.rep.days, days) }; if (until) r.until = until; if (e.rep && e.rep.one) r.one = e.rep.one; return r; };
   /* when weekdays move inside a week, the first and last weeks must not lose their date */
@@ -163,7 +163,7 @@
     if (ch.who) { /* different people from here on: a new event, with the notes and one-date changes brought along */
       const ne = get(id), at = compact(T.monday(x.od)); ids('o').concat(ids('n')).forEach(i => { const p = i.split('_'); if (p[1] !== root_(e) || (p[2] || compact(e.rep.one || '')) < at) return; const c = Object.assign({}, get(i)); delete c.id; if (Object.keys(c).length) put(i[0] + '_' + root_(ne) + '_' + (p[2] ? p[2] + '_' + p[3] : compact(e.rep.one) + '_a'), c); });
       const nk = k => { const p = k.split('_'); return p[0] === root_(e) && (p[1] || compact(e.rep.one || '')) >= at ? root_(ne) + '_' + (p[1] ? p[1] + '_' + p[2] : compact(e.rep.one) + '_a') : null; }, done = {};
-      ids('d').concat(ids('k')).map(i => i.slice(2)).concat(all('i').map(i => i.k || '')).forEach(k => { const t = nk(k); if (t && !done[k]) { done[k] = 1; carry(k, t); } });
+      ids('d').concat(ids('k')).map(i => i.slice(2)).concat(all('i').concat(all('j')).map(i => i.k || '')).forEach(k => { const t = nk(k); if (t && !done[k]) { done[k] = 1; carry(k, t); } });
       const st = (get('d_' + root_(e)) || {}).all; if (st) put('d_' + root_(ne), { all: st }); const wt = (get('d_' + root_(e)) || {}).withs; if (wt) put('d_' + root_(ne), { withs: wt });
       delete n.rep.one; put(id, { rep: Object.assign({}, n.rep) }); return root_(ne) + '_' + compact(T.monday(x.od)) + '_' + (x.key.split('_')[2] || 'a');
     }
@@ -213,6 +213,6 @@
     clock(server) { skew = Math.abs(server - Date.now()) > 3000 ? server - Date.now() : 0; },
     save: () => ({ base, pend, skew }), load(o) { base = (o && o.base) || {}; pend = (o && o.pend) || {}; skew = (o && o.skew) || 0; bump(); },
     /* every record in one list, for a backup file */
-    dump() { const o = {}; 'mpeonsdik'.split('').forEach(k => all(k).forEach(r => { const c = Object.assign({}, r); delete c.id; o[r.id] = c; })); return o; }
+    dump() { const o = {}; 'mpeonsdikj'.split('').forEach(k => all(k).forEach(r => { const c = Object.assign({}, r); delete c.id; o[r.id] = c; })); return o; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -24,6 +24,7 @@
     else if (x.s && parent() && !x.x) a.push(t.why === 'place' ? 'Add a place to see when to leave' : 'Add drive time to see when to leave');
     if (t.slow && !x.x && !M.over(x)) a.push('❄️ ' + T.mins(t.slow) + ' added for slow roads');
     if (!M.over(x) && WG.duty.kin(x)) a.push('🧒 ' + WG.duty.kin(x));
+    if (!M.over(x) && WG.duty.jobT(x)) a.push('🙋 ' + WG.duty.jobT(x));
     if (x.note) a.push('📝 ' + x.note);
     return a;
   }
@@ -31,7 +32,7 @@
   function card(x) {
     if (M.away(x)) return '<button class="ev aw' + (M.over(x) ? ' done' : '') + '" data-ev="' + U.esc(x.key) + '" style="--c:' + stripe(x) + '">' + avs(x) + '<span class="l"><b>' + U.esc(names(x) + ': ' + M.title(x)) + '</b><small>' + hours(x).replace(/ (am|pm)\b/g, '&nbsp;$1') + '</small>' + (M.over(x) ? '' : WG.drives.lineHtml(x)) + '</span></button>';
     const t = M.times(x), done = M.over(x) && !x.x;
-    return '<button class="ev' + (x.x ? ' x' : '') + (done ? ' done' : '') + '" data-ev="' + U.esc(x.key) + '" style="--c:' + stripe(x) + '">' + avs(x) + '<span class="l"><b>' + U.esc(M.title(x)) + '</b>' + lines(x, t).map(l => '<small>' + U.esc(l).replace(/ (am|pm)\b/g, '&nbsp;$1') + '</small>').join('') + (done ? '' : WG.cal.lineHtml(x) + WG.drives.lineHtml(x) + WG.drives.packLine(x)) + '</span><span class="t">' + (done ? '<b class="w">Done</b>' : right(x, t)) + '</span></button>';
+    return '<button class="ev' + (x.x ? ' x' : '') + (done ? ' done' : '') + '" data-ev="' + U.esc(x.key) + '" style="--c:' + stripe(x) + '">' + avs(x) + '<span class="l"><b>' + U.esc(M.title(x)) + '</b>' + lines(x, t).map(l => '<small>' + U.esc(l).replace(/ (am|pm)\b/g, '&nbsp;$1') + '</small>').join('') + WG.run.lineHtml(x) + (done ? '' : WG.cal.lineHtml(x) + WG.drives.lineHtml(x) + WG.drives.packLine(x)) + '</span><span class="t">' + (done ? '<b class="w">Done</b>' : right(x, t)) + '</span></button>';
   }
   /* the next time someone has to leave, looking a week ahead */
   function next() {
@@ -39,7 +40,7 @@
     M.between(d, T.add(d, 7)).forEach(x => { if (x.x || !x.s || M.away(x)) return; const t = M.times(x), at = t.leave != null ? t.leave : t.start; if (at + 5 * 60000 >= n && (!best || at < best.at)) best = { x, t, at }; });
     if (!best) return ''; const w = T.wall(best.at), left = Math.round((best.at - n) / 60000), go = best.t.leave != null, same = w.d === d, p = best.x.p && M.get(best.x.p), dl = WG.drives.line(best.x);
     /* everyone leaving within 10 minutes of that is part of it */
-    return '<button class="next" data-ev="' + U.esc(best.x.key) + '"><small>' + (go ? (left <= 0 ? 'Time to leave' : 'Next, leave at') : 'Next, starts at') + '</small><span class="big">' + T.clock(w.t) + '</span><span class="in">' + (left <= 0 ? 'Now' : same || left < 180 ? 'In ' + T.mins(left) : T.rel(w.d)) + '</span><span class="wh">' + avs(best.x).replace(' many', '') + '<span>' + U.esc(names(best.x) + ': ' + M.title(best.x) + (p ? ' at ' + p.n : '')) + '</span></span>' + (dl ? '<span class="who2">' + dl.ic + ' ' + U.esc(dl.t) + '</span>' : '') + '</button>';
+    return '<button class="next" data-ev="' + U.esc(best.x.key) + '"><small>' + (go ? (left <= 0 ? 'Time to leave' : 'Next, leave at') : 'Next, starts at') + '</small><span class="big">' + T.clock(w.t) + '</span><span class="in">' + (left <= 0 ? 'Now' : same || left < 180 ? 'In ' + T.mins(left) : T.rel(w.d)) + '</span><span class="wh">' + avs(best.x).replace(' many', '') + '<span>' + U.esc(names(best.x) + ': ' + M.title(best.x) + (p ? ' at ' + p.n : '')) + '</span></span>' + (dl ? '<span class="who2">' + dl.ic + ' ' + U.esc(dl.t) + '</span>' : '') + (WG.duty.run(best.x) ? '<span class="who2">' + U.esc(WG.duty.run(best.x).t) + '</span>' : '') + '</button>';
   }
   function today() {
     const d = T.today(), list = M.on(d), tom = T.add(d, 1), later = M.on(tom);

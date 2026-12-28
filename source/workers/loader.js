@@ -2,13 +2,13 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l11';
+const LOADER = 'l12';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
 const BAD_CODES = 10;       // wrong codes allowed per network per hour
 // Set in Cloudflare, never here: SETUP_CODE (first parent phone, works once), ADMIN_PASSWORD (backup install page), SUPPORT_EMAIL,
-// LINK_KEY (locks the saved calendar links; changing it means adding the calendars again),
+// LINK_KEY (locks the saved calendar links and the key phone alerts are signed with; changing it means adding the calendars again),
 // RESEND_API_KEY (sends the emails), MAIL_ONLY_TO (who may get email: addresses with commas, or the word anyone; empty means nobody)
 const MAIL_FROM = "Who's Got Who <whosgotwho@shotpulse.app>";
 /* the app's own schedule code, put in by worker.mjs */
@@ -39,12 +39,13 @@ const FIELDS = {
   o: ['sp', 'kd', 't', 'p', 'when', 'early', 'x', 'gone', '_del'],
   n: ['t', '_del'],
   s: ['early', '_del'],
-  d: ['a', 'b', 'all', 'with', 'withs', '_del'],
+  d: ['a', 'b', 'all', 'with', 'withs', 'go', '_del'],   // go: on the way, or got them
   i: ['sp', 'k', 't', 'o', '_del'],
+  j: ['k', 't', 'm', 'r', 'o', '_del'],   // a team job on one date
   z: ['no', 'keep'],   // answers about calendar changes, and one "seen until" time per parent, see SEEN
   k: ['_del'],   // and one field per tick, see TICK
 };
-const ID_RE = /^([mpeonsdikz])_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/;
+const ID_RE = /^([mpeonsdikjz])_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/;
 const TICK = /^(m_[A-Za-z0-9]{1,24})\.i_[A-Za-z0-9]{1,24}$/;   // person.thing to pack
 const SEEN = /^m_[A-Za-z0-9]{1,24}$/;
 /* c_ (calendars) and f_ (what a calendar says about an event) are written here only, never by a phone */
@@ -67,6 +68,8 @@ async function ensure(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS face (id TEXT PRIMARY KEY, mem TEXT NOT NULL, k TEXT NOT NULL, cnt INTEGER NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, last INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS facephone (face TEXT NOT NULL, phone TEXT NOT NULL, PRIMARY KEY (face, phone))'),
     db.prepare('CREATE TABLE IF NOT EXISTS pkch (ch TEXT PRIMARY KEY, kind TEXT NOT NULL, uid TEXT NOT NULL, exp INTEGER NOT NULL)'),
+    db.prepare("CREATE TABLE IF NOT EXISTS push (phone TEXT PRIMARY KEY, ep TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, cfg TEXT NOT NULL, site TEXT NOT NULL, last INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0)"),
+    db.prepare('CREATE TABLE IF NOT EXISTS alerted (k TEXT PRIMARY KEY, phone TEXT NOT NULL, at INTEGER NOT NULL, till INTEGER NOT NULL, st TEXT NOT NULL, msg TEXT NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS feed (mem TEXT PRIMARY KEY, h TEXT NOT NULL UNIQUE, made INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)'),
   ]);
   ready = true;
@@ -115,7 +118,8 @@ function kidSees(rows, mem) {
   /* a date key (root, or root_week_letter) that belongs to this kid */
   const date = k => { const p = String(k).split('_'), sp = spans[p[0]]; return !!sp && (p.length === 1 || sp.some(x => x && p[1] >= x[0] && p[1] <= x[1])); };
   for (const id in rec) { if ('ondk'.indexOf(id[0]) >= 0 && date(id.slice(2))) { ok.add(id); if (rec[id].p) places.add(rec[id].p); }
-    if (id[0] === 'i' && (rec[id].k == null || date(rec[id].k))) ok.add(id); }
+    if (id[0] === 'i' && (rec[id].k == null || date(rec[id].k))) ok.add(id);
+    if (id[0] === 'j' && rec[id].k != null && date(rec[id].k)) ok.add(id); }
   [...places].forEach(p => { if (rec[p] && rec[p].as) places.add(rec[p].as); });
   return { date, rows: rows.filter(r => (r.id[0] === 'm' || r.id[0] === 's' || ok.has(r.id) || places.has(r.id)) && (r.id[0] !== 'k' || r.f.startsWith(mem + '.'))) };
 }
@@ -133,7 +137,7 @@ async function sync(env, me, b) {
     st.push(putField(db, c.id, c.f, c.v, c.u, me.id));
   }
   for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50));
-  for (const m of drop) await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m), db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(m), db.prepare('DELETE FROM feed WHERE mem = ?1').bind(m), db.prepare('DELETE FROM face WHERE mem = ?1').bind(m)]);
+  for (const m of drop) await db.batch([db.prepare('DELETE FROM push WHERE phone IN (SELECT id FROM phone WHERE mem = ?1)').bind(m), db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m), db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(m), db.prepare('DELETE FROM feed WHERE mem = ?1').bind(m), db.prepare('DELETE FROM face WHERE mem = ?1').bind(m)]);
   const since = Math.max(0, Math.floor(+b.since || 0)), t = await top(db), who = { id: me.id, mem: me.mem, role: me.role };
   const base = { ok: true, me: who, refused, now: Date.now(), support: env.SUPPORT_EMAIL || '' };
   if (since === t) return Object.assign(base, { rows: [], top: t });
@@ -663,7 +667,8 @@ async function api(request, env, op) {
   try {
     const b = await body(request, 2000000);
     if (op === 'sync') return json(await sync(env, me, b));
-    if (op === 'leave') { await db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(me.id).run(); return json({ ok: true }); }
+    if (op === 'leave') { await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(me.id), db.prepare('DELETE FROM push WHERE phone = ?1').bind(me.id), db.prepare('DELETE FROM alerted WHERE phone = ?1').bind(me.id)]); return json({ ok: true }); }
+    if (op.startsWith('alert-')) return await alerts(env, me, op, b, request);   // kids too: only their own events
     if (op.startsWith('face-')) return await faces(request, env, me, op, b);
     if (me.role !== 'parent') return json({ error: 'parents', message: 'Only a parent can do that.' }, 403);
     if (op.startsWith('cal-')) return await calendars(env, op, b, request);
@@ -678,13 +683,90 @@ async function api(request, env, op) {
       return json({ ok: true, code, exp });
     }
     if (op === 'remove-phone') { const id = String(b.id || ''); /* a lost phone: codes made on it stop too, and its owner's calendar link if asked */
-      await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(id), db.prepare('DELETE FROM invite WHERE used = 0')].concat(b.link === true ? [db.prepare('DELETE FROM feed WHERE mem = (SELECT mem FROM phone WHERE id = ?1)').bind(id)] : [], dropFaces(db, id))); return json({ ok: true, phones: await phones(db, me) }); }
+      await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(id), db.prepare('DELETE FROM push WHERE phone = ?1').bind(id), db.prepare('DELETE FROM alerted WHERE phone = ?1').bind(id), db.prepare('DELETE FROM invite WHERE used = 0')].concat(b.link === true ? [db.prepare('DELETE FROM feed WHERE mem = (SELECT mem FROM phone WHERE id = ?1)').bind(id)] : [], dropFaces(db, id))); return json({ ok: true, phones: await phones(db, me) }); }
     return json({ error: 'unknown' }, 404);
   } catch (e) {
     const big = e && e.message === 'too_big';
     if (!big) console.error('api', op, e && e.message);
     return json({ error: big ? 'too_big' : 'server', message: big ? 'That is too much at once.' : 'Something went wrong. Try again.' }, big ? 413 : 500);
   }
+}
+
+/* ---------- phone alerts ----------
+   A phone that turned alerts on has a row in push: its private address at Apple, Google, Mozilla or Microsoft, and its choices. Every
+   minute alertRun works out what is due (workers/alert.js), writes it down once in alerted, then sends it locked so only that phone can read it.
+   The site's own signing key is made here the first time, and kept in appmeta locked with LINK_KEY. */
+const PUSH_HOSTS = /^([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+const unb64u = s => b64bytes(String(s).replace(/-/g, '+').replace(/_/g, '/')), utf = t => new TextEncoder().encode(t), join8 = l => { const n = new Uint8Array(l.reduce((a, b) => a + b.length, 0)); let i = 0; l.forEach(b => { n.set(b, i); i += b.length; }); return n; };
+async function pushKey(env) {
+  const db = env.DB, get = () => db.prepare("SELECT v FROM appmeta WHERE k = 'pushkey'").first(); let r = await get();
+  if (!r) { const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), v = { pub: b64u(await crypto.subtle.exportKey('raw', p.publicKey)), prv: await lock(env, JSON.stringify(await crypto.subtle.exportKey('jwk', p.privateKey))) }; await db.prepare("INSERT OR IGNORE INTO appmeta (k, v) VALUES ('pushkey', ?1)").bind(JSON.stringify(v)).run(); r = await get(); }
+  const v = parse(r.v), key = await unlock(env, v.prv).catch(() => null);
+  if (!key) { await db.batch([db.prepare("DELETE FROM appmeta WHERE k = 'pushkey'"), db.prepare('DELETE FROM push')]); return pushKey(env); }   // LINK_KEY was changed: a new key, and phones turn alerts on again by themselves
+  return { pub: v.pub, key: await crypto.subtle.importKey('jwk', JSON.parse(key), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']) };
+}
+async function pushToken(k, ep, site) { const h = b64u(utf('{"typ":"JWT","alg":"ES256"}')) + '.' + b64u(utf(JSON.stringify({ aud: new URL(ep).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: site }))); return 'vapid t=' + h + '.' + b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k.key, utf(h))) + ', k=' + k.pub; }
+async function hkdf(salt, ikm, info, n) { return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), n * 8)); }
+/* RFC 8291: only the phone that made p256dh can open it */
+async function sealed(row, text) {
+  const ua = unb64u(row.p256dh), my = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), pub = new Uint8Array(await crypto.subtle.exportKey('raw', my.publicKey)), salt = crypto.getRandomValues(new Uint8Array(16));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []) }, my.privateKey, 256)), ikm = await hkdf(unb64u(row.auth), shared, join8([utf('WebPush: info\0'), ua, pub]), 32);
+  const key = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, utf('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt']), iv = await hkdf(salt, ikm, utf('Content-Encoding: nonce\0'), 12);
+  return join8([salt, new Uint8Array([0, 0, 16, 0, 65]), pub, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, join8([utf(text), new Uint8Array([2])])))]);
+}
+/* '' when the phone's service took it, 'gone' when the phone no longer wants alerts, else 'later' */
+async function pushOne(env, k, row, m, ttl) {
+  try {
+    const r = await fetch(row.ep, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Authorization: await pushToken(k, row.ep, row.site), 'Content-Type': 'application/octet-stream', 'Content-Encoding': 'aes128gcm', TTL: String(Math.max(60, Math.round(ttl / 1000))), Urgency: 'high' }, body: await sealed(row, JSON.stringify(m)) });
+    if (r.ok) return ''; if (r.status === 404 || r.status === 410) { await env.DB.prepare('DELETE FROM push WHERE phone = ?1 AND ep = ?2').bind(row.phone, row.ep).run(); return 'gone'; }
+    console.error('alert', r.status, (await r.text().catch(() => '')).slice(0, 80)); return 'later';
+  } catch (e) { console.error('alert', e && e.name); return 'later'; }
+}
+const pushRows = async db => (await db.prepare('SELECT p.phone, p.ep, p.p256dh, p.auth, p.cfg, p.site, h.mem FROM push p JOIN phone h ON h.id = p.phone WHERE h.gone = 0').all()).results || [];
+async function alertRun(env) {
+  const db = env.DB; await ensure(db); const subs = await pushRows(db), now = Date.now(), saved = await db.prepare("SELECT v FROM appmeta WHERE k = 'alerts'").first(), st = saved && parse(saved.v);
+  if (!subs.length) { if (saved) await db.batch([db.prepare("DELETE FROM appmeta WHERE k = 'alerts'"), db.prepare('DELETE FROM alerted')]); return; }
+  /* nothing changed and nothing is due yet: done, without reading the records */
+  const s = await top(db), sig = subs.map(r => r.phone + r.cfg).join(), wait = await db.prepare("SELECT COUNT(*) AS n FROM alerted WHERE st = 'new'").first();
+  if (!st || st.s !== s || st.sig !== sig || now >= st.next) {
+    const rows = await everything(db), phones = {}; ((await db.prepare('SELECT id, mem FROM phone').all()).results || []).forEach(p => { phones[p.id] = p.mem; });
+    const fresh = st ? rows.filter(r => r.s > st.s && (r.id[0] === 'e' || r.id[0] === 'o' || r.id[0] === 'f')) : [], typing = st && fresh.some(r => r.u > now - 40000 && r.u <= now + 5000 && phones[r.by]);   // somebody is still changing it: look again in a minute
+    const by = (key, ev) => { const l = fresh.filter(r => r.id === ev || r.id === 'o_' + key || r.id.slice(2) === key.split('_')[0] || (r.id[0] === 'e' && r.f === 'root')); return l.length ? phones[l[l.length - 1].by] || '' : ''; };
+    const d = withFamily(rows, (_, W) => W.alert.due(now, subs.map(r => ({ phone: r.phone, mem: r.mem, role: W.alert.roleOf(r.mem), cfg: W.alert.clean(parse(r.cfg, {})) })).filter(u => u.role), typing ? null : st && st.snap, by, st ? st.s : 0));
+    const add = d.list.map(a => db.prepare("INSERT OR IGNORE INTO alerted (k, phone, at, till, st, msg) VALUES (?1, ?2, ?3, ?4, 'new', ?5)").bind(a.to + ':' + a.k, a.to, now, a.till, JSON.stringify({ t: a.t.slice(0, 140), b: a.b.slice(0, 400), e: a.e, k: a.k })));
+    const keep = typing ? { s: st.s, sig: '', next: 0, snap: st.snap } : { s, sig, next: d.next, snap: d.snap };
+    add.push(db.prepare("INSERT OR REPLACE INTO appmeta (k, v) VALUES ('alerts', ?1)").bind(JSON.stringify(keep))); for (let i = 0; i < add.length; i += 50) await db.batch(add.slice(i, i + 50));   // the new comparison is saved last, so nothing is skipped if this stops half way
+  } else if (!wait.n) return;
+  const list = (await db.prepare("SELECT k, phone, till, msg FROM alerted WHERE st = 'new' AND till > ?1 ORDER BY at LIMIT 40").bind(now).all()).results || []; if (list.length) {
+    const k = await pushKey(env), have = {}; (await pushRows(db)).forEach(r => { have[r.phone] = r; });
+    await Promise.all(list.map(async a => {
+      const got = await db.prepare("UPDATE alerted SET st = 'sending', at = ?2 WHERE k = ?1 AND st = 'new' RETURNING k").bind(a.k, now).first(); if (!got) return; const r = have[a.phone], no = r ? await pushOne(env, k, r, parse(a.msg, {}), a.till - now) : 'gone';
+      await db.batch([db.prepare("UPDATE alerted SET st = ?2, msg = CASE WHEN ?2 = 'new' THEN msg ELSE '' END WHERE k = ?1").bind(a.k, no === 'later' ? 'new' : 'done'), no === 'later' ? db.prepare('UPDATE push SET bad = ?2 WHERE phone = ?1').bind(a.phone, now) : db.prepare('UPDATE push SET last = ?2, bad = 0 WHERE phone = ?1').bind(a.phone, now)]);
+    }));
+  }
+  await db.prepare("DELETE FROM alerted WHERE at < ?1 OR (st = 'new' AND till <= ?2)").bind(now - 5 * 864e5, now).run();
+}
+/* what a phone can do with its own alerts */
+async function alerts(env, me, op, b, request) {
+  const db = env.DB, W = globalThis.WG.alert, no = (error, message, st) => json({ error, message }, st || 400), get = () => db.prepare('SELECT * FROM push WHERE phone = ?1').bind(me.id).first();
+  if (!env.LINK_KEY) return no('setup', 'Alerts are not set up on this site yet.');
+  const state = async () => { const k = await pushKey(env), r = await get(); return json({ ok: true, pub: k.pub, on: !!r, ep: r ? (await sha(r.ep)).slice(0, 16) : '', cfg: W.clean(r ? parse(r.cfg, {}) : {}), last: r ? r.last : 0, bad: r ? r.bad : 0 }); };
+  if (op === 'alert-get') return state();
+  if (op === 'alert-on') {
+    const s = b.sub || {}, keys = s.keys || {}, ep = String(s.endpoint || ''); let u; try { u = new URL(ep); } catch (e) {}
+    const size = (v, n) => { try { return typeof v === 'string' && v.length < 200 && unb64u(v).length === n; } catch (e) { return false; } };
+    if (!u || u.protocol !== 'https:' || u.port || u.username || !PUSH_HOSTS.test(u.hostname) || ep.length > 1000 || !size(keys.p256dh, 65) || !size(keys.auth, 16)) return no('phone', 'This phone\'s alerts cannot be used here.');
+    const old = await get(), cfg = JSON.stringify(W.clean(Object.assign({}, old ? parse(old.cfg, {}) : {}, b.cfg)));
+    await db.batch([db.prepare('DELETE FROM push WHERE ep = ?1 AND phone != ?2').bind(ep, me.id), db.prepare('INSERT INTO push (phone, ep, p256dh, auth, cfg, site) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(phone) DO UPDATE SET ep = excluded.ep, p256dh = excluded.p256dh, auth = excluded.auth, cfg = excluded.cfg, site = excluded.site, bad = 0').bind(me.id, ep, keys.p256dh, keys.auth, cfg, new URL(request.url).origin)]); return state();
+  }
+  if (op === 'alert-off') { await db.batch([db.prepare('DELETE FROM push WHERE phone = ?1').bind(me.id), db.prepare('DELETE FROM alerted WHERE phone = ?1').bind(me.id)]); return state(); }
+  const r = await get(); if (!r) return no('off', 'Alerts are off on this phone. Turn them on first.');
+  if (op === 'alert-set') { await db.prepare('UPDATE push SET cfg = ?2 WHERE phone = ?1').bind(me.id, JSON.stringify(W.clean(Object.assign({}, parse(r.cfg, {}), b.cfg)))).run(); return state(); }
+  if (op === 'alert-test') {
+    const s = await strikes(db, request, 'alert'); if (s.n >= 12) return no('locked', 'That is a lot of tests. Try again in an hour.', 429); await s.add();
+    const e = await pushOne(env, await pushKey(env), r, { t: 'Alerts work on this phone', b: 'This is how a time to leave will look.', e: '', k: 'test' }, 300000); if (!e) await db.prepare('UPDATE push SET last = ?2, bad = 0 WHERE phone = ?1').bind(me.id, Date.now()).run(); return e ? no(e, e === 'gone' ? 'This phone stopped taking alerts. Turn them on again.' : 'The alert could not be sent. Try again in a few minutes.') : state();
+  }
+  return no('unknown', '', 404);
 }
 
 /* ---------- the app, installed in D1 by the updater (or the /admin page) ---------- */
@@ -724,8 +806,8 @@ async function adminInstall(request, env) {
 }
 
 export default {
-  /* every 15 minutes: the calendars at :15 and :45, then any email that is due. Trouble with one never stops the other. */
-  async scheduled(event, env, ctx) { const q = event && event.scheduledTime ? Math.floor(new Date(event.scheduledTime).getUTCMinutes() / 15) : 1; ctx.waitUntil((async () => { if (q % 2) await checkAll(env).catch(e => console.error('calendars', e && e.message)); await mailRun(env).catch(e => console.error('emails', e && e.message)); })()); },
+  /* every minute: phone alerts that are due. The calendars at :15 and :45, and any email that is due every 15 minutes. Trouble with one never stops the others. */
+  async scheduled(event, env, ctx) { const q = event && event.scheduledTime ? new Date(event.scheduledTime).getUTCMinutes() : 15; ctx.waitUntil((async () => { await alertRun(env).catch(e => console.error('alerts', e && e.message)); if (q % 30 === 15) await checkAll(env).catch(e => console.error('calendars', e && e.message)); if (q % 15 === 0) await mailRun(env).catch(e => console.error('emails', e && e.message)); })()); },
   async fetch(request, env) {
     const p = new URL(request.url).pathname;
     if (p.startsWith('/api/') && p !== '/api/health') return api(request, env, p.slice(5));

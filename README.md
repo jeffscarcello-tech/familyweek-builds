@@ -18,17 +18,20 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 - **Drivers:** `js/duty.js` holds the rules, `js/drives.js` the screens. A driver belongs to a date, not a time, so a moved event keeps it. A parent who is going to an event is taken to be driving unless someone says otherwise.
 - **Clashes:** a driver is busy from leaving home until back. With no end time, hockey counts as 75 min, rowing 90, volleyball 120, anything else 60. A suggestion is tried on a copy first and only offered if it fixes the clash and makes no new one.
 - **Packing:** a list per sport, plus extras for one event. A tick is saved per person, thing and date. A kid's phone may write its own ticks and nothing else; the server checks.
-- **Calendars:** the Worker reads each one every 30 minutes (at :15 and :45; the timer is `*/15 * * * *`), and `js/cal.js` shows them. Links are locked on the server and never sent back. An event follows its calendar until a parent changes that time or place by hand. A failed or empty reading changes nothing. Details: `source/docs/PLAN-stage3.md`.
+- **Calendars:** the Worker reads each one every 30 minutes (at :15 and :45; the timer runs every minute, `* * * * *`), and `js/cal.js` shows them. Links are locked on the server and never sent back. An event follows its calendar until a parent changes that time or place by hand. A failed or empty reading changes nothing. Details: `source/docs/PLAN-stage3.md`.
 - **Emails:** `js/mail.js` is the Settings page, `workers/write.js` writes them, `mailRun` in `workers/loader.js` sends them through Resend. One per parent per plan. An address must be confirmed with a code. `MAIL_ONLY_TO` says who may get email. Details: `source/docs/PLAN-stage4.md`.
+- **Phone alerts:** `workers/alert.js` decides what is due from the same schedule code as the screens, `alertRun` in `workers/loader.js` sends it (web push, locked for that phone only). A quiet minute reads three small rows and stops. Table `push` has one row per phone, `alerted` one per alert so each goes out once. What moved is found by comparing the next two weeks with a copy kept in `appmeta` (`alerts`). News at night waits until 7:00 am unless the event is within 10 hours.
+- **Pasted messages:** `js/paste.js` reads days, times, places and names with plain rules, on the phone. Add a line to `tests/paste.test.mjs` for any message it gets wrong. Never put a real one there.
 - **Face ID (passkeys):** `js/face.js` and the "Face ID" part of `workers/loader.js` (tables `face`, `facephone`, `pkch`), copied from CrankPulse. A key belongs to a person and works on one web address only. Removing a phone also removes every key added on it or used from it.
 - **Private calendar link:** `/cal/<secret>.ics`, one per parent, shown once, only its fingerprint is kept.
 - **The Worker** is put together by `source/worker.mjs`: `loader.js` with the app's own schedule code inside. Never upload `loader.js` alone.
 - **Lost every parent phone:** put a new `SETUP_CODE` on the Worker and join with the same first name.
 
 ## Build and test
-`source/run-tests.sh` builds and runs everything, about a minute. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
+`source/run-tests.sh` builds and runs everything, about four minutes. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
 
 ## Recent changes
+- December 28, 2026: `dec28-t25` (3.0) and Worker l12, test site only. Phone alerts, paste a coach's message, on my way and got them, team jobs.
 - December 25, 2026: `dec24-t24` (2.5), on test and live, Worker not changed. Layout check: fixed title bar on pop-ups, the update banner no longer covers buttons, small-phone and Largest text fixes, new layout tests.
 - December 25, 2026: `dec24-t23` (2.4) and Worker l11, on test and live. Take someone along: another kid in the car, with the extra minutes.
 - December 25, 2026: `dec24-t22` (2.3), app only, on test and live. Print this week, with a small PDF writer (`js/fridge.js`).

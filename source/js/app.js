@@ -75,7 +75,7 @@
   function bindJoin() {
     if ($('#jnAny')) { $('#jnAny').onclick = () => { anyway = true; render(); }; return; }
     const e = $('#jnErr'), b = $('#jnGo'), box = $('#jnNameBox');
-    const enter = r => { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, setup: 1, key: r.key, me: r.me }); M.load(null); view = 'today'; save(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); return WG.sync.run().then(() => WG.face.offer(r)); };
+    const enter = r => { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, setup: 1, alerts: 0, key: r.key, me: r.me }); M.load(null); view = 'today'; save(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); return WG.sync.run().then(() => WG.face.offer(r)); };
     WG.face.bind(enter);
     b.onclick = () => {
       const code = $('#jnCode').value.trim(), name = $('#jnName').value.trim(); if (!code) { e.textContent = 'Type your code'; return; } if (!box.hidden && !name) { e.textContent = 'Type your first name'; return; }
@@ -89,12 +89,13 @@
   }
   /* take the family off this phone */
   function out(note) { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, note: note || '' }); M.load(null); try { localStorage.removeItem(DATA); } catch (e) {} save(); closeSheet(); view = 'today'; SG = ''; render(true); }
-  function leave() { const n = M.waiting(); ask('Disconnect this phone?', (n ? U.n(n, 'change') + ' not sent yet will be lost. ' : '') + 'The schedule comes off this phone. To come back you need ' + WG.face.NAME + ', if you turned it on, or a new code from a parent. If this is the only parent phone, add another one first.', 'Disconnect', () => { WG.sync.post('leave').catch(() => {}); out(''); }); }
+  function leave() { const n = M.waiting(); ask('Disconnect this phone?', (n ? U.n(n, 'change') + ' not sent yet will be lost. ' : '') + 'The schedule comes off this phone. To come back you need ' + WG.face.NAME + ', if you turned it on, or a new code from a parent. If this is the only parent phone, add another one first.', 'Disconnect', () => { WG.sync.post('leave').catch(() => {}); WG.alerts.drop(); out(''); }); }
 
   /* ---------- settings: a short menu, each part on its own page ---------- */
   function settingsHtml() {
     const seg = (id, k, arr, cur) => '<div class="seg" id="' + id + '">' + arr.map(o => '<button data-' + k + '="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>').join('') + '</div>', P = parent(), W = WG.people;
     const parts = (P ? [['people', '👪', 'Family', 'Names, colours, looks, sports', W.familyHtml()], ['places', '📍', 'Places', 'Rinks and gyms, with drive times', W.placesHtml()], ['packs', '🎒', 'Packing lists', 'What to bring for each sport', WG.drives.listsHtml()], ['cals', '📅', 'Calendars', 'Team apps and league schedules', WG.cal.html()], ['mail', '✉️', 'Emails and my calendar', 'Daily plan, week ahead, private link', WG.mail.html()], ['sports', '⏰', 'Arrive early', 'How long before the start', W.sportsHtml()], ['phones', '📱', 'Phones', 'Add or remove a phone', W.phonesHtml()]] : []).concat([
+      ['alerts', '🔔', 'Phone alerts', P ? 'Time to leave, moved, nobody driving' : 'Time to leave, and what moved', WG.alerts.html()],
       ['face', '🔐', WG.face.TITLE, 'Connect again without a code', WG.face.html()],
       ['look', '🎨', 'Look and text size', 'Light or dark, larger text', '<div class="card"><h2>Look</h2>' + seg('themeSeg', 't', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], st.theme) + '<p class="dim sm">Auto follows the phone.</p></div><div class="card"><h2>Text size</h2>' + seg('textSeg', 'tx', [['', 'Normal'], ['l', 'Large'], ['xl', 'Largest']], st.text || '') + '<p class="dim sm">For this phone only.</p></div>']],
       P ? [['bin', '🗑️', 'Recently deleted', 'Put an event back', SG === 'bin' ? WG.bin.html() : ''], ['backup', '💾', 'Backup', 'Save or restore a file', '<div class="card"><h2>Backup</h2><p class="dim sm">The schedule is kept online and on every phone. A file is an extra copy. It has names, places and times in it, so keep it private. Calendar links and email addresses are not in it.</p><div class="list"><button class="item" id="sFile"><span class="l"><b>Save a backup file</b><small>' + (st.lastBackup ? 'Last saved ' + T.short(T.wall(st.lastBackup).d) : 'Not saved yet') + '</small></span><span class="r">›</span></button><button class="item" id="sRs"><span class="l"><b>Restore from a file</b><small>Puts back what is in the file. Newer events stay.</small></span><span class="r">›</span></button></div><input type="file" id="sRsF" accept=".json,application/json" hidden></div>']] : [],
@@ -109,7 +110,7 @@
     $$('#themeSeg button').forEach(b => { b.onclick = () => { st.theme = b.dataset.t; save(); applyTheme(); render(); }; }); $$('#textSeg button').forEach(b => { b.onclick = () => { st.text = b.dataset.tx; save(); applyTheme(); render(); }; });
     WG.bin.bind(); on('sFile', fileBackup); on('sRs', () => $('#sRsF').click()); if ($('#sRsF')) $('#sRsF').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) f.text().then(restore, () => toast('Could not read that file')); };
     on('sUpd', checkButton); on('sRep', reportSheet); on('sHelp', () => WG.help.open('settings'));
-    if (SG === 'face') WG.face.load();
+    if (SG === 'face') WG.face.load(); if (SG === 'alerts') WG.alerts.load();
     if (parent()) { WG.people.bind(); WG.cal.bind(); if (SG === 'phones') WG.people.phones(); if (SG === 'mail') WG.mail.load(); }
   }
 
@@ -124,7 +125,7 @@
     let b; try { b = JSON.parse(text); } catch (e) {} if (!b || b.app !== 'whosgotwho' || !b.data || typeof b.data !== 'object') return toast('That is not a Who\'s Got Who backup');
     /* a family moving to a new site: the person using this phone was made again by joining, under another id. In the file they become this one, so nobody is there twice. */
     const nm = o => String((o && o.n) || '').trim().toLowerCase(), I = M.get(st.me.mem), old = !b.data[st.me.mem] && I && Object.keys(b.data).filter(i => /^m_[A-Za-z0-9]{1,24}$/.test(i) && !M.get(i) && !(b.data[i] || {})._del && nm(b.data[i]) === nm(I)); if (old && old.length === 1) b.data = JSON.parse(JSON.stringify(b.data).split(old[0]).join(st.me.mem));
-    const ids = Object.keys(b.data).filter(i => /^[mpeonsdik]_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/.test(i) && b.data[i] && typeof b.data[i] === 'object'), n = k => ids.filter(i => i[0] === k).length, w = T.wall(Math.abs(+b.at) < 8e12 ? +b.at : 0);
+    const ids = Object.keys(b.data).filter(i => /^[mpeonsdikj]_[A-Za-z0-9]{1,24}(_\d{8}_[a-z])?$/.test(i) && b.data[i] && typeof b.data[i] === 'object'), n = k => ids.filter(i => i[0] === k).length, w = T.wall(Math.abs(+b.at) < 8e12 ? +b.at : 0);
     sheet('<h3>Restore this backup?</h3><p>From ' + T.short(w.d) + ' at ' + T.clock(w.t) + ': ' + U.n(n('m'), 'person', 'people') + ', ' + U.n(n('p'), 'place') + ' and ' + U.n(n('e'), 'event') + ', with drivers and packing.</p><p class="dim">Those go back to how they were, on every phone. Anything added since stays.</p><div class="row"><button class="btn" id="rsNo">Cancel</button><button class="btn pri" id="rsOk">Restore</button></div>');
     $('#rsNo').onclick = closeSheet; $('#rsOk').onclick = () => { ids.forEach(i => { const o = Object.assign({}, b.data[i], { _del: false }); if (i === st.me.mem) o.role = 'parent'; M.put(i, o); }); closeSheet(); render(); toast('Restored'); };
   }
@@ -169,6 +170,6 @@
   setTimeout(quietUpdateCheck, 2500);
 
   WG.app = { st: () => st, save, parent, device, toast, sheet, closeSheet, choose, ask, render, refresh, go, out, leave, view: () => view };
-  render(); afterReload(); if (st.key) WG.sync.run();
+  render(); afterReload(); if (st.key) WG.sync.run().then(WG.alerts.start);
   window.__WG = { APP, WG, st: () => st, render, reportInfo, reportUrl, liveBuild, checkButton, quietUpdateCheck, snapshot, restore, sheetX, go };
 })();

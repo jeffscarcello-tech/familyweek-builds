@@ -17,6 +17,8 @@
     ]],
     ['events', 'Events', [
       ['Add an event', 'Tap <b>Add</b>, then who, what, the day, the time and the place. Tap <b>Add event</b>. Known places need no typing.', null, 'P'],
+      ['Paste a coach\'s message', 'Copy the text or email. Tap <b>Add</b>, then <b>Paste a coach\'s message</b>. The app finds the day, time, place and who it is for, and fills in the form. Check it, then tap <b>Add event</b>. A message with several events gives a list, one to check at a time. If a practice moved, it offers to change the one you have. The message stays on your phone.', null, 'P'],
+      ['Snacks, timekeeping and volunteer shifts', 'Tap the event, then <b>Add a team job</b>. Pick the job and who does it: someone in the family, another person, or nobody yet. It shows on the event, in the emails and on the fridge print, for that date only.', null, 'P'],
       ['An event that repeats', 'In Add, tap <b>Repeat, end time, note</b>, then Repeats every week: <b>Yes</b>. Pick the days, and a last date if there is one.', null, 'P'],
       ['Another one like it', 'Tap an event, then <b>Add another</b>. Everything is filled in for the same day a week later. Change what is different. The driver, packing and note are not copied.', null, 'P'],
       ['Change one date or all of them', 'Tap the event, then <b>Edit</b>. For a repeating event you are asked: only that date, that one and all later, or all of them. Notes, drivers and packing stay with their date, even when the day or time moves.', null, 'P'],
@@ -37,6 +39,7 @@
       ['Put the week on the fridge', 'On This week, scroll down and tap <b>Print this week</b>. Pick who it is for, then <b>Save as PDF</b> and choose Print from your phone\'s menu. Drives nobody has yet get a line to write a name on. Move to another week first to print that one.', null, 'P'],
       ['Send a whole day', 'For a grandparent or sitter: tap <b>Send</b> beside a day on Today or This week. Everything on that day is in one message. Pick whose events go in, change the words if you like, then send or copy it. Notes and called-off events are left out.', null, 'P'],
       ['A plan I sent has changed', 'Whoever got your message is not told by the app. Today shows <b>A plan you sent has changed</b> on the phone that sent it. Tap it to see what is different, then <b>Send again</b>, or <b>They know</b>. It also shows when the event is called off or deleted.', null, 'P'],
+      ['On my way, and got them', 'From an hour before leaving, the driver sees <b>I\'m on my way</b> on Today. Near the end of the event there is also <b>Got them</b>. One tap, and everyone sees it with the time. Other parents can tap it on the event itself, and <b>Undo</b> is there too.', null, 'P'],
       ['One way only', 'Tap the event. <b>Drop-off only</b> means the driver does not stay, and the way home still needs someone. <b>Someone else drives home</b> picks that person.', null, 'P'],
       ['The same driver every week', 'Pick the driver for one date, then tap <b>Same every Tuesday</b>. Dates you set one by one stay as they are.', null, 'P'],
       ['What is a clash?', 'One driver needed in two places, or one person at two events at once. Drives shows it with ideas: a free driver, a swap, or a ride. Nothing changes until you tap one.', null, 'P'],
@@ -66,6 +69,13 @@
       ['The same game twice', 'If two calendars have the same person at the same sport at the same time, it comes in once. If it is only close, the app asks <b>Is this the same game?</b>', null, 'P'],
       ['A rink came in under another name', 'Settings, <b>Places</b>, tap the new one, then <b>Same place as…</b>. It gets that place\'s drive time.', ['Open Places', 'settings', 'places'], 'P'],
       ['Are the links safe?', 'A calendar link is like a key: anyone who has it can see those events. It is locked away online, only its name and site show, and no phone can see it again. You can replace or delete it any time.', ['Open Calendars', 'settings', 'cals'], 'P']
+    ]],
+    ['alerts', 'Phone alerts', [
+      ['Turn on alerts', 'Settings, <b>Phone alerts</b>, <b>Turn on alerts</b>, then Allow. Everyone does this on their own phone. On an iPhone the app must be on the Home Screen, with iOS 16.4 or newer.', ['Open Phone alerts', 'settings', 'alerts']],
+      ['What do I get?', 'Time to leave, 15 minutes before unless you change it. Something that moved, was called off or taken off. A drive nobody has, at 7:00 pm the evening before and 2 hours before leaving. And when someone taps <b>On my way</b> or <b>Got them</b>. You can turn each one off.', ['Open Phone alerts', 'settings', 'alerts'], 'P'],
+      ['What do I get?', 'Time to leave for your own events, when one of them moves, and when someone is on the way to get you. You can turn each one off.', ['Open Phone alerts', 'settings', 'alerts'], 'K'],
+      ['No alert came', 'Open Settings, <b>Phone alerts</b> and tap <b>Send a test</b>. If nothing shows, look for Focus or Do Not Disturb on the phone, and in the phone\'s own Settings under Notifications. Alerts need signal, and can be a minute or two late.', ['Open Phone alerts', 'settings', 'alerts']],
+      ['Who can read an alert?', 'It can show on a locked phone, with first names, times and places. Notes are never in it. To hide it, set Show Previews to When Unlocked in the phone\'s own notification settings.']
     ]],
     ['mail', 'Emails and my calendar', [
       ['Get the plan by email', 'Settings, <b>Emails and my calendar</b>, <b>Set up my emails</b>. Type your address, then the code we send you. Each parent does this on their own phone.', ['Open Emails', 'settings', 'mail'], 'P'],
