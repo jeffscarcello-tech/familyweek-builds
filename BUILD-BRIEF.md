@@ -17,7 +17,7 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 | Kids | See only their own week and who is driving them. Tick only their own packing |
 | Early starts | If someone leaves before a parent's email time, that plan is sent at 8 pm the night before |
 | Emails | First names, times, places and drivers |
-| Phone alerts | None in stages 1 to 4. Changes show in the app and the emails |
+| Phone alerts | Added in 3.0 (Jeff, December 28, 2026). Each phone turns them on for itself |
 | Builds | Finished test builds are pushed to `main`. Live needs a separate yes |
 | Logo | B, the question mark made of road (`source/icon.svg`). The other ideas are in `source/docs/logo-options/` |
 
@@ -153,7 +153,7 @@ Checked Dec 22 2026: none of these names is in use on the Cloudflare account.
 No new subscription or purchase is planned. The workspace also needs permission to open the two test addresses, which Jeff approves when asked.
 
 ## Not planned
-Phone alerts, traffic times, photos, chat, other families, app stores.
+Traffic times, photos, chat, other families, app stores.
 
 ## Names considered
 Closest neighbours to Who's Got Who: "Who Has The Kids?" (family calendar) and "Who's Driving" (carpools). The .com and .app addresses are taken, .ca was free. The Canadian trademark register was not searched. This matters only if the app is ever offered to other people.

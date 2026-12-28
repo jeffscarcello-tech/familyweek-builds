@@ -114,5 +114,25 @@
   const tick = (key, mem, it, on) => M.put('k_' + key, { [mem + '.' + it]: !!on });
   const packed = (x, mem) => { const l = things(x); return [l.filter(i => ticked(x.key, mem, i.id)).length, l.length]; };
 
-  WG.duty = { words, kin, take, canDrive, drivers, plan, need, needs, set, every, first, isEvery, span, clashes, clashOf, clashFor, missed, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
+  /* ---------- team jobs: snacks, timekeeping, a volunteer shift. j_<id> { k: date key, t: what, m: who in the family, or r: somebody else } ---------- */
+  const jobs = x => (M.away(x) || x.x ? [] : M.all('j').filter(j => j.k === x.key && j.t).sort(byO)), jobWho = j => (j.m && M.get(j.m) ? M.get(j.m).n : j.r || '');
+  /* "Snacks: Pat. Timekeeper: nobody yet" or '' */
+  const jobT = x => jobs(x).map(j => j.t + ': ' + (jobWho(j) || 'nobody yet')).join('. ');
+
+  /* ---------- on the way, and got them. d_<date> { go: { s: out or got, m: who tapped, at } } ---------- */
+  const middle = s => (s.start + s.end) / 2;
+  /* what was tapped last, in words, for everyone: { ic, t } or null. It only counts around the event itself, so a moved event starts clean. */
+  function run(x) {
+    const s = !x.x && !M.away(x) && span(x), g = s && (M.get('d_' + x.key) || {}).go; if (!g || !M.get(g.m) || g.at < s.leave - 12 * 36e5 || g.at > s.home + 12 * 36e5) return null;
+    const n = M.get(g.m).n, at = T.clock(T.wall(g.at).t); if (g.s === 'got') return { ic: '✅', t: 'Picked up by ' + n + ', ' + at, got: true, g };
+    const home = g.at > middle(s); return !home && T.now() > s.start + 30 * MIN ? null : { ic: '🚗', t: n + ' is on the way ' + (home ? 'to pick up' : 'there') + ', ' + at, home, g };
+  }
+  /* which leg of the drive it is about now: there, home or ''. For driving somebody else, from an hour before leaving until 3 hours after the end. */
+  function legNow(x, mem) {
+    const s = !x.x && !M.away(x) && span(x), p = x.p && M.get(x.p), n = T.now(); if (!s || (p && p.m === 0) || !x.who.some(m => m !== mem)) return ''; const q = plan(x); if (q.a && q.a.n) return '';
+    return n < (p && p.m > 0 ? s.leave : s.arrive - 60 * MIN) - 60 * MIN || n > s.end + 180 * MIN ? '' : n < middle(s) ? 'there' : 'home';
+  }
+  const mark = (x, mem, s) => M.put('d_' + x.key, { go: s ? { s, m: mem, at: T.now() } : null });
+
+  WG.duty = { jobs, jobWho, jobT, run, legNow, mark, words, kin, take, canDrive, drivers, plan, need, needs, set, every, first, isEvery, span, clashes, clashOf, clashFor, missed, suggest, apply, list, extras, things, packers, ticked, tick, packed, LEN };
 })(typeof window !== 'undefined' ? window : globalThis);

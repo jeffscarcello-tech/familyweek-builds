@@ -1,0 +1,50 @@
+// Reading a coach's message, run on the app's own files. Every message, name and place is made up. Run: node source/tests/paste.test.mjs
+import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'js'); let fails = 0, n = 0; const ok = (c, name, x) => { n++; if (!c) fails++; console.log((c ? 'ok   ' : 'FAIL ') + name + (c || x === undefined ? '' : '\n     ' + JSON.stringify(x))); };
+const NOW = Date.UTC(2027, 0, 9, 11), c = vm.createContext({ console, crypto, Date, Intl }); c.globalThis = c; c.__wgNow = () => NOW; for (const f of ['util', 'time', 'model', 'duty', 'paste']) vm.runInContext(fs.readFileSync(path.join(dir, f + '.js'), 'utf8'), c);   // Saturday, January 9, 2027
+const M = c.WG.m, read = t => JSON.parse(JSON.stringify(c.WG.paste.read(t))); for (const [i, name, r, sp] of [['pa', 'Pat', 'parent', []], ['al', 'Alex', 'kid', ['hockey']], ['sa', 'Sam', 'kid', ['rowing', 'cycling']], ['ki', 'Kit', 'kid', ['volleyball']]]) M.put('m_' + i, { n: name, role: r, sports: sp });
+M.put('p_n', { n: 'North Rink', m: 20 }); M.put('p_n2', { n: 'North Rink East', m: 25 }); M.put('p_g', { n: 'Maple Gym', m: 10 });
+/* want: only the fields named are compared; null means it must be empty. A list is several events. */
+const t = (text, want) => { const got = read(text), w = [].concat(want), bad = got.length !== w.length ? ['found ' + got.length] : w.flatMap((o, i) => Object.keys(o).filter(k => JSON.stringify(got[i][k] || null) !== JSON.stringify(o[k])).map(k => k + ': ' + JSON.stringify(got[i][k]) + ' not ' + JSON.stringify(o[k]))); ok(!bad.length, text.replace(/\n/g, ' / ').slice(0, 90), bad); };
+const AL = ['m_al'], KI = ['m_ki'], SA = ['m_sa'];
+console.log('--- one event');
+t('Practice Tuesday 6:15 pm at North Rink. Be there by 5:30.', { d: '2027-01-12', s: '18:15', early: 45, p: 'p_n', kd: 'practice', sp: 'hockey', who: AL, guess: null });
+t('Hi all, hockey game Saturday January 16th at 2:30pm at the North Rink East vs Comets. Arrive 45 minutes early.', { d: '2027-01-16', s: '14:30', early: 45, p: 'p_n2', kd: 'game', t: 'Hockey vs Comets', who: AL });
+t('Volleyball practice tomorrow 6-7:30 pm, Maple Gym', { d: '2027-01-10', s: '18:00', e: '19:30', p: 'p_g', kd: 'practice', who: KI });
+t('Game on Jan 20 @ 7. Meet at 6:15.', { d: '2027-01-20', s: '19:00', early: 45, guess: true, kd: 'game' });
+t('Ice time is 6:45 am Monday at Cedar Arena, dressed by 6:30 am', { d: '2027-01-11', s: '06:45', early: 15, pn: 'Cedar Arena', sp: 'hockey' });
+t('Kit has a match on 1/23 from 10:00 to 11:30 am at Oak Hall. Bring both jerseys and a water bottle.', { d: '2027-01-23', s: '10:00', e: '11:30', who: KI, pn: 'Oak Hall', note: 'Bring both jerseys and a water bottle.', kd: 'game' });
+t('Rowing on the water Thursday 5:30am - 7am', { d: '2027-01-14', s: '05:30', e: '07:00', sp: 'rowing', who: SA });
+t('Subject: Game change\nDate: Sunday, January 17, 2027\nTime: 1:15 PM\nLocation: Birch Arena, 12 Made Up Road\nOpponent: vs. Red Foxes\nWarm up 12:30 PM', { d: '2027-01-17', s: '13:15', early: 45, pn: 'Birch Arena', pa: 'Birch Arena, 12 Made Up Road', kd: 'game' });
+t('Practice at noon on Friday', { d: '2027-01-15', s: '12:00', kd: 'practice' });
+t('Hockey 17 January 19:30 North Rink', { d: '2027-01-17', s: '19:30', p: 'p_n' });
+t('Next Tuesday practice at 5pm', { d: '2027-01-12', s: '17:00' });
+t('Tonight 8pm hockey practice', { d: '2027-01-09', s: '20:00' });
+t('Game Feb 6, time TBD, North Rink', { d: '2027-02-06', s: null, tbd: true, p: 'p_n', kd: 'game' });
+t('Volleyball game Wed Jan 13 at 6:00 pm. Ends around 8 pm.', { d: '2027-01-13', s: '18:00', e: '20:00' });
+t('The bus leaves at 7:45 am on January 29, game at 11.', { d: '2027-01-29', s: '11:00', guess: true });
+t('Hey team! Tomorrow the game is at 9. Please be at the rink 1 hour before.', { d: '2027-01-10', s: '09:00', guess: true, early: 60 });
+console.log('--- numbers and dates that are not the event');
+t('Volleyball practice Wednesday 7pm at Maple Gym. Please RSVP by Monday at 5pm. Call 555-0142 with questions, fee is $20.', { d: '2027-01-13', s: '19:00', p: 'p_g' });
+t('Game Saturday Jan 16 at 3 pm. 12 players needed, #7 brings pucks. Under 13 team. Final last week was 5-3.', { d: '2027-01-16', s: '15:00', early: null });
+t('Reply by January 11. Hockey tournament January 22-24 at North Rink', { d: '2027-01-22', end: '2027-01-24', kd: 'tournament', sp: 'hockey', s: null });
+t('Volleyball tournament Feb 5 to 7 at Maple Gym', { d: '2027-02-05', end: '2027-02-07', kd: 'tournament' });
+console.log('--- moved and cancelled');
+t('Thursday practice is moved from 6:00 to 7:15 pm at North Rink', { d: '2027-01-14', s: '19:15', e: null, moved: true });
+t('Practice Tuesday is cancelled', { d: '2027-01-12', off: true, kd: 'practice' });
+t('Practice tomorrow now starts at 5:45 pm instead of 6:30 pm', { d: '2027-01-10', s: '17:45', e: null, moved: true });
+t('Game Sunday was 2 pm, now 4 pm', { d: '2027-01-10', s: '16:00', moved: true });
+t('Our Jan 13 hockey game vs. Blue Jays has been rescheduled to Jan 20 at 8:15pm at Dakota Rink', { d: '2027-01-20', s: '20:15', old: '2027-01-13', pn: 'Dakota Rink', t: 'Hockey vs Blue Jays' });
+t('On Tue, Jan 5, 2027 at 9:14 AM Coach wrote:\nPractice this Thursday at 6:30 pm at North Rink', { d: '2027-01-14', s: '18:30' });
+console.log('--- several events');
+t('Ice Times\nMon Jan 11 - 5:30pm - 6:30pm - Pioneer\nWed Jan 13 - 6:00pm - 7:00pm - Pioneer\nSat Jan 16 - 8:00am - 9:15am - Bronze Park', [{ d: '2027-01-11', s: '17:30', e: '18:30', pn: 'Pioneer' }, { d: '2027-01-13', s: '18:00', e: '19:00' }, { d: '2027-01-16', s: '08:00', e: '09:15', pn: 'Bronze Park' }]);
+t('Hockey practice 1/12 6-7 and 1/14 6-7 at North Rink', [{ d: '2027-01-12', s: '18:00', e: '19:00', guess: true }, { d: '2027-01-14', s: '18:00', e: '19:00', p: 'p_n' }]);
+t('No practice Monday. Practice is back Wednesday at 7:00 pm.', [{ d: '2027-01-11', off: true }, { d: '2027-01-13', s: '19:00', off: null }]);
+t('Hockey this week:\nTue Jan 12 6:15 pm North Rink practice\nThu Jan 14 7:00 pm North Rink East practice\nSat Jan 16 1:30 pm game vs Comets, Cedar Arena', [{ d: '2027-01-12', s: '18:15', p: 'p_n', kd: 'practice', who: AL }, { d: '2027-01-14', s: '19:00', p: 'p_n2', kd: 'practice' }, { d: '2027-01-16', s: '13:30', kd: 'game', t: 'Hockey vs Comets', who: AL }]);
+t('Volleyball practice Monday at 6 pm and Wednesday at 7 pm, both at Maple Gym', [{ d: '2027-01-11', s: '18:00', who: KI }, { d: '2027-01-13', s: '19:00', p: 'p_g' }]);
+console.log('--- nothing in it');
+ok(!read('').length && !read('Great work everyone, so proud of you!').length && !read('🏒'.repeat(4000)).length, 'no day or time: nothing is made up');
+t('Hockey practice 6 pm', { noday: true, s: '18:00' });
+{ const junk = ['99:99 13/45 2027-99-99 Jan 45', 'at at at @ @ 1/2/3/4/5', '<script>alert(1)</scr' + 'ipt> Monday 5pm', '((((((((((' + '1-'.repeat(3000), 'jan '.repeat(1500), 'at A'.repeat(1500), '\u0000\uffff 12:00 $5pm']; const t0 = Date.now(); let e = ''; for (const j of junk) try { read(j).forEach(o => { if (!c.WG.t.ok(o.d) || (o.s && !c.WG.t.okT(o.s)) || (o.e && !c.WG.t.okT(o.e))) e = j; }); } catch (x) { e = j.slice(0, 30) + x.message; } ok(!e, 'odd text never breaks it', e); ok(Date.now() - t0 < 1500, 'and never makes the phone wait', Date.now() - t0); }
+ok(read(Array.from({ length: 40 }, (_, i) => 'Practice 2027-02-' + String(i % 28 + 1).padStart(2, '0') + ' 6 pm').join('\n')).length === 20, 'never more than 20');
+console.log((fails ? fails + ' FAILED of ' : 'all ') + n + ' passed'); process.exit(fails ? 1 : 0);

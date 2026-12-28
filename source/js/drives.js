@@ -21,7 +21,7 @@
   }
   /* an event with "I'll drive" under it while it needs a driver */
   function claimCard(x) {
-    const n = A().parent() && D.need(x); if (!n) return WG.days.card(x);
+    const n = A().parent() && D.need(x); if (!n) return WG.run.card(x);
     return '<div class="dv">' + WG.days.card(x) + '<div class="row">' + (D.canDrive(M.get(me())) ? '<button class="btn pri" data-mine="' + esc(x.key) + '">I\'ll drive' + ({ home: ' home', there: ' there' }[n] || '') + '</button>' : '') + '<button class="btn" data-pick="' + esc(x.key) + '">Someone else</button></div></div>';
   }
   const range = () => [T.today(), T.add(T.today(), AHEAD - 1)];
@@ -37,7 +37,7 @@
   function claim(x, m) { const n = D.need(x); D.set(x.key, n === 'home' ? { b: { m } } : n === 'there' ? { a: { m }, b: D.plan(x).b ? undefined : { same: 1 } } : { a: { m }, b: { same: 1 } }, me()); said(x, m); }
   function said(x, m) { const y = M.find(x.key), c = y && D.clashFor(m, y, {}); A().render(); A().toast(c ? 'Saved, but ' + also(m, c) : nm(m) + ' drives'); }
   function bind(root) {
-    WG.tally.bind();
+    WG.tally.bind(); WG.run.bind(root);
     const all = (s, f) => root.querySelectorAll('[data-' + s + ']').forEach(b => { b.onclick = () => f(b.dataset[s], b); }), get = k => { const x = M.find(k); if (!x) gone(); return x; }, r = range(), cl = root.querySelector('[data-fix]') ? D.clashes(r[0], r[1]).map(c => D.suggest(c).list) : [];
     all('mine', k => { const x = get(k); if (x) claim(x, me()); }); all('pick', k => { const x = get(k); if (x) pick(x, D.need(x) === 'home' ? 'b' : 'a'); }); all('lift', k => { const x = get(k); if (x) lift(x, 'a', () => A().closeSheet()); });
     all('fix', k => { const [i, j] = k.split('.'); D.apply(cl[i][j].t, me()); A().render(); A().toast(cl[i][j].text); }); if ($('#toDr')) $('#toDr').onclick = () => A().go('drives');
@@ -56,16 +56,16 @@
         if (full) h += '<div class="row"><button class="btn" id="drOff">Drop-off only</button><button class="btn" id="drHome">Someone else drives home</button></div>'; else if (q.split && q.a) h += '<div class="row"><button class="btn" id="drBoth">' + esc(q.a.r ? 'Same ride both ways' : one(q.a) + ' drives both ways') + '</button>' + (q.b ? '<button class="btn" id="drHome">Change who drives home</button>' : '') + '</div>';
         if (x.rep && q.a && q.src === 'own' && !n && !D.isEvery(x)) h += '<div class="row"><button class="btn" id="drAll">Same every ' + T.name(x.od) + '</button></div>';
       }
-      h += WG.along.html(x);
+      h += WG.along.html(x) + WG.run.html(x);
     }
     const pk = who(x); if (pk.length && D.things(x).length + (par ? 1 : 0)) h += '<div class="lb">Packing</div><button class="btn" id="evPack">🎒 ' + esc(D.things(x).length ? pk.slice(0, 3).map(m => (pk.length > 1 ? nm(m) + ' ' : '') + count(x, m)).join(', ') : 'Add something to pack') + '</button>';
-    return h;
+    return h + WG.jobs.html(x);
   }
   const count = (x, m) => { const c = D.packed(x, m); return c[0] === c[1] ? 'All packed' : c[0] + ' of ' + c[1] + ' packed'; };
   function bindSection(x) {
     const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = () => { const y = M.find(x.key); if (!y) return gone(); f(y); }; }, back = () => WG.events.detail(x.key), put = o => { D.set(x.key, o, me()); A().render(); back(); }, q = D.plan(x), solid = q.src === 'own' ? {} : { a: q.a };
     on('drMe', y => { claim(y, me()); back(); }); on('drPick', y => pick(y, 'a', back)); on('drHome', y => pick(y, 'b', back)); on('drOff', () => put(Object.assign({}, solid, { b: {} }))); on('drBoth', () => put(Object.assign({}, solid, { b: { same: 1 } })));
-    on('drAll', y => { D.every(y, me()); A().render(); back(); A().toast('Set for every ' + T.name(y.od) + ' from here on'); }); WG.along.bind(x, back, also); on('evPack', y => pack(y, null, back));
+    on('drAll', y => { D.every(y, me()); A().render(); back(); A().toast('Set for every ' + T.name(y.od) + ' from here on'); }); WG.along.bind(x, back, also); WG.run.bindEvent(x, back); WG.jobs.bind(x, back); on('evPack', y => pack(y, null, back));
   }
   /* leg a: the driver (both ways unless the way home was set on its own). leg b: only the way home */
   function pick(x, leg, back) {
