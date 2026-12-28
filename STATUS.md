@@ -7,9 +7,9 @@ Last updated December 28, 2026.
 |---|---|---|---|
 | Test site | https://whosgotwhotest.shotpulse.app | app `dec28-t25` (3.0), Worker `l12` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec24-t24` (2.5), Worker `l11` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec28-t25` (3.0, same file as the test site), Worker `l12` | `/api/health` |
 
-Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; the test site Worker every minute since l12: phone alerts every minute, calendars at :15 and :45, emails at :00, :15, :30 and :45; the live one still every 15 minutes), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
+Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; both site Workers every minute since l12: phone alerts every minute, calendars at :15 and :45, emails at :00, :15, :30 and :45), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links and the key phone alerts are signed with; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
 Email sender: `whosgotwho@shotpulse.app`.
 
@@ -17,11 +17,10 @@ Email sender: `whosgotwho@shotpulse.app`.
 App `dec..-t26` or later, Worker `l13`, updater `u3`.
 
 ## Waiting on Jeff
-- A yes to put 3.0 on the live site. In this order: Worker `l12` on `whosgotwho`, its timer to `* * * * *` (alerts need it), then the files to `live/`. The new app on the old Worker loses team jobs and "on my way".
 - A try of Phone alerts on a real iPhone. It is the one part no test here can reach.
 
 ## Done
-**`dec28-t25`, version 3.0, Worker `l12`, test site only:** four things Jeff picked on December 28, 2026.
+**`dec28-t25`, version 3.0, Worker `l12`, on test and live (Jeff's yes, December 28, 2026):** four things Jeff picked on December 28, 2026.
 - **Phone alerts** (`js/alerts.js`, `workers/alert.js`, "phone alerts" in `workers/loader.js`, `sw.js`): time to leave, moved or called off, nobody driving, on my way and got them. Per phone, kids too. No new Cloudflare resource or secret: the signing key makes itself and is kept in `appmeta`, locked with `LINK_KEY`. New tables `push` and `alerted`. The timer is now every minute.
 - **Paste a coach's message** (`js/paste.js`): plain rules on the phone, not AI, nothing sent. Always checked by a parent before saving.
 - **Got them** (`js/run.js`, `D.run`, `D.legNow` in `js/duty.js`): `d_<date>.go`.
