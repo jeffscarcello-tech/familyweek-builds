@@ -2,7 +2,7 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l12';
+const LOADER = 'l13';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
@@ -221,7 +221,7 @@ function safeUrl(s) {
 }
 /* what a parent pasted -> {url, lg}. Google's page and "add" links are turned into its calendar file. */
 function cleanLink(raw) {
-  let s = String(raw || '').trim(); if (s.length > 2000) bad('link'); s = s.replace(/^(webcals?|http):\/\//i, 'https://'); if (!/^https:\/\//i.test(s)) bad('link');
+  let s = String(raw || '').replace(/[\s"'<>]+/g, ''); if (s.length > 2000) bad('link'); s = s.replace(/^((webcals?|https?):)?\/\//i, 'https://'); if (/^[a-z0-9-]+(\.[a-z0-9-]+)+[/?]/i.test(s)) s = 'https://' + s; if (!/^https:\/\//i.test(s)) bad('link');   // some phones and browsers copy a link without its beginning
   const u = safeUrl(s), h = u.hostname.toLowerCase().replace(/^www\./, '');
   if (h === 'hockeywinnipeg.ca' && /team-schedules|2nd-half/.test(u.pathname)) return { lg: /female/.test(u.pathname) ? 'hwf' : 'hwm' }; if (h === 'winnipegaa.com') return { lg: 'aa' };
   if (h === 'calendar.google.com' && !/\/ical\//.test(u.pathname)) { let id = u.searchParams.get('src') || ''; const c = u.searchParams.get('cid'); if (!id && c) { if (/@/.test(c)) id = c; else try { id = atob(c.replace(/-/g, '+').replace(/_/g, '/')); } catch (e) {} } if (/@/.test(id)) return { url: 'https://calendar.google.com/calendar/ical/' + encodeURIComponent(id) + '/public/basic.ics' }; }
