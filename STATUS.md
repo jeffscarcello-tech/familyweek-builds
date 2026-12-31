@@ -7,7 +7,7 @@ Last updated December 31, 2026.
 |---|---|---|---|
 | Test site | https://whosgotwhotest.shotpulse.app | app `dec31-t26` (3.1), Worker `l13` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec28-t25` (3.0), Worker `l13` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec31-t26` (3.1, same file as the test site), Worker `l13` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; both site Workers every minute since l12: phone alerts every minute, calendars at :15 and :45, emails at :00, :15, :30 and :45), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links and the key phone alerts are signed with; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
@@ -22,7 +22,7 @@ App `t27`, Worker `l14`, updater `u3`.
 ## Done
 **Worker `l13`, on test and live (Jeff's yes, December 30, 2026):** a calendar link copied without its beginning (`//www…`, `www…`) or in quotes is accepted (`cleanLink` in `workers/loader.js`). Worker only, so no new app build: the copy inside `app.json` is still l12, and the next build brings l13 along. Uploaded as exact replacements on the running l12; SHA-256 without the final line break `24122aec9701…`. All suites pass. Not tested: a real calendar link.
 
-**`dec31-t26`, version 3.1, Worker `l13` (not changed), test only:** up to three plain lines on what is new above Update now, and once after updating.
+**`dec31-t26`, version 3.1, Worker `l13` (not changed), on test and live (Jeff's yes, December 31, 2026):** up to three plain lines on what is new above Update now, and once after updating.
 
 **`dec28-t25`, version 3.0, Worker `l12`, on test and live (Jeff's yes, December 28, 2026):** four things Jeff picked on December 28, 2026.
 - **Phone alerts** (`js/alerts.js`, `workers/alert.js`, "phone alerts" in `workers/loader.js`, `sw.js`): time to leave, moved or called off, nobody driving, on my way and got them. Per phone, kids too. No new Cloudflare resource or secret: the signing key makes itself and is kept in `appmeta`, locked with `LINK_KEY`. New tables `push` and `alerted`. The timer is now every minute.
