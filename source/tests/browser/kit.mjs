@@ -1,5 +1,6 @@
 /* layout checks copied from CrankPulse tests/browser/rideKit.mjs, tour.mjs and a11y.mjs (read only originals) */
 // Shared by the browser tests: a made-up family, phones, and the layout, notch, tap-size and contrast checks.
+import './no-news.mjs';
 import { createRequire } from 'node:module'; import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch (e) { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 export const chromium = pw.chromium;
