@@ -145,7 +145,7 @@
   }
 
   /* ---------- updates: the server says which build is current ---------- */
-  const liveBuild = () => fetch('/api/health?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('http'); return r.json(); }).then(j => j.build);
+  const liveBuild = () => fetch('/api/health?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('http'); return r.json(); }).then(j => WhatsNew.now(j.build));
   function applyUpdate(build) {
     st.updTo = build; save(); let gone = false; const go = () => { if (gone) return; gone = true; caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('whosgotwho-') === 0).map(k => caches.delete(k)))).catch(() => {}).then(() => location.reload()); };
     if (!('serviceWorker' in navigator)) return go(); setTimeout(go, 4000); navigator.serviceWorker.getRegistration().then(reg => (reg ? reg.update().catch(() => {}) : 0)).then(go, go);
@@ -157,10 +157,10 @@
   /* the banner makes room for itself above the top bar, so it never covers a button */
   if (window.ResizeObserver) new ResizeObserver(() => { const h = $('#banner').offsetHeight; document.documentElement.style.setProperty('--bh', h ? h + 8 + 'px' : '0px'); }).observe($('#banner'));
   let lastQuiet = 0;
-  function quietUpdateCheck() { if (Date.now() - lastQuiet < 8000 || !navigator.onLine) return; lastQuiet = Date.now(); liveBuild().then(b => { if (!b || b === APP.build || st.updSeen === b) return; st.updSeen = b; save(); $('#bannerTx').textContent = 'A new version is ready (' + b + ')'; $('#banner').style.display = 'flex'; $('#bannerGo').onclick = () => applyUpdate(b); }).catch(() => {}); }
+  function quietUpdateCheck() { if (Date.now() - lastQuiet < 8000 || !navigator.onLine) return; lastQuiet = Date.now(); liveBuild().then(async b => { if (!b || b === APP.build || st.updSeen === b) return; const ls = await WhatsNew.get(b); if (st.updSeen === b) return; st.updSeen = b; save(); $('#bannerTx').textContent = 'A new version is ready' + (ls.length ? '' : ' (' + b + ')'); WhatsNew.banner($('#banner'), $('#bannerTx'), ls); $('#banner').style.display = 'flex'; $('#bannerGo').onclick = () => applyUpdate(b); }).catch(() => {}); }
   function afterReload() {
-    if (!st.updTo) return; const want = st.updTo;
-    if (APP.build === want) { st.updTo = null; st.updSeen = null; st.updTries = 0; save(); return toast('Updated to ' + APP.build, 3500); }
+    const told = WhatsNew.after(); if (!st.updTo) return; const want = st.updTo;
+    if (APP.build === want) { st.updTo = null; st.updSeen = null; st.updTries = 0; save(); return told ? 0 : toast('Updated to ' + APP.build, 3500); }
     /* the site can lag a few seconds: try once more, then give up */
     const n = (st.updTries || 0) + 1; if (n > 1) { st.updTo = null; st.updTries = 0; return save(); } st.updTries = n; save(); setTimeout(() => applyUpdate(want), 8000);
   }

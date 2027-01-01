@@ -28,9 +28,15 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 - **Lost every parent phone:** put a new `SETUP_CODE` on the Worker and join with the same first name.
 
 ## Build and test
+- **What's new** (Dec 31 2026): every new version needs an entry at the top of `source/news.json`: none to three short, plain lines on what users can now do or what is fixed. Behind-the-scenes changes: leave the list empty (`"t": []`). The build stops when the entry is missing. The lines show above Update now, and once after updating (`source/whatsnew.js`); new people see nothing. No server part: the build adds the lines to the end of `sw.js`, and an older page reads them there. Test: `node source/tests/browser/whatsnew.test.mjs`; the other tests switch the list off. Nobody reads a list twice (Dec 31, Jeff's report): what was shown above Update now does not come again after the update (`<key>_told`), and an older build named by a server copy that lags is not offered as new (`WhatsNew.now`).
 `source/run-tests.sh` builds and runs everything, about four minutes. See `source/tests/README.md`. Every release needs a new build name in `source/version.json`, with no apostrophes. Worker changes go through the Cloudflare connector, not GitHub.
 
 ## Recent changes
+<<<<<<< HEAD
+=======
+- Dec 31 2026, `dec31-t26` (3.1): **what's new**. Up to three plain lines above Update now, and once after updating.
+- December 30, 2026: Worker l13, on test and live, app not changed. Calendar links copied without `https://` are accepted.
+>>>>>>> 2c443186383f2a88155aa2bf5f3d130faf82a18e
 - December 28, 2026: `dec28-t25` (3.0) and Worker l12, on test and live. Phone alerts, paste a coach's message, on my way and got them, team jobs.
 - December 25, 2026: `dec24-t24` (2.5), on test and live, Worker not changed. Layout check: fixed title bar on pop-ups, the update banner no longer covers buttons, small-phone and Largest text fixes, new layout tests.
 - December 25, 2026: `dec24-t23` (2.4) and Worker l11, on test and live. Take someone along: another kid in the car, with the extra minutes.
