@@ -69,14 +69,34 @@
   let anyway = false;
   function joinHtml() {
     const head = '<div class="main"><div class="logo">' + logo() + h1 + '<p>Who is where, and when to leave.</p></div>' + (TEST ? '<div class="sync">' + TESTBAR + '</div>' : '') + (st.note ? '<div class="sync" role="status">' + esc(st.note) + '</div>' : '');
-    if (iosTab() && !anyway) return head + '<div class="card"><h2>First, put it on your Home Screen</h2><ol class="steps"><li>Tap Share in Safari (the square with an arrow). Can\'t see it? Tap <b>•••</b> first.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from there and type your code.</li></ol><p class="dim sm">A code works once, so save it for the Home Screen app.</p></div><button class="btn" id="jnAny">Use it here in Safari instead</button></div>';
-    return head + '<div class="card"><label for="jnCode" style="margin-top:0">Your code</label><input class="field codein" id="jnCode" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"><div id="jnNameBox" hidden><label for="jnName">Your first name</label><input class="field" id="jnName" maxlength="30" autocomplete="given-name"></div><div class="err" id="jnErr" role="alert"></div><button class="btn pri" id="jnGo">' + (pc() ? 'Connect this computer' : 'Connect this phone') + '</button>' + WG.face.button() + (pc() ? '<h2 style="margin-top:18px">Where do I get a code?</h2><ol class="steps"><li>Open Who\'s Got Who on a parent\'s phone.</li><li>Go to Settings, <b>Phones</b>, <b>Add a phone</b>.</li><li>Tap your own name, then type the code here.</li></ol><p class="dim sm">It works once. Only use a computer you trust.</p>' : '<p class="dim sm">A parent makes the code in Settings, Phones. It works once.</p>') + '</div></div>';
+    if (iosTab() && !anyway) return head + '<div class="card"><h2>First, put it on your Home Screen</h2><ol class="steps"><li>Tap Share in Safari (the square with an arrow). Can\'t see it? Tap <b>•••</b> first.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Who\'s Got Who from there and type your email address, or a code from a parent.</li></ol><p class="dim sm">A code works once, so save it for the Home Screen app.</p></div><button class="btn" id="jnAny">Use it here in Safari instead</button></div>';
+    const jm = mailed(); if (jm) return head + '<div class="card"><h2>Type the code</h2><p style="overflow-wrap:anywhere">If <b>' + esc(jm.a) + '</b> is in the family, a code is on its way. It can take a minute. Look in spam too.</p><label for="jmC">6-digit code</label><input class="field codein" id="jmC" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><div id="jmNameBox" hidden><label for="jmName">Your first name</label><input class="field" id="jmName" maxlength="30" autocomplete="given-name"></div><div id="jmWho" hidden></div><div class="err" id="jmErr" role="alert"></div><button class="btn pri" id="jmGo">' + (pc() ? 'Connect this computer' : 'Connect this phone') + '</button><div class="row" style="margin-top:10px"><button class="btn" id="jmBack">Back</button><button class="btn" id="jmAgain">Send again</button></div><p class="dim sm">Nothing came? Ask a parent to add your address: Settings, Phones, Get in by email.</p></div></div>';
+    return head + '<div class="card"><h2>Get in with your email</h2><label for="jmA" style="margin-top:0">Your email address</label><input class="field" id="jmA" type="email" inputmode="email" autocapitalize="off" autocorrect="off" autocomplete="email" spellcheck="false" maxlength="120" placeholder="you@example.com"><div class="err" id="jmErr" role="alert"></div><button class="btn pri" id="jmSend">Email me a code</button></div>' +
+      '<div class="card"><h2>Or use a code from a parent</h2><label for="jnCode" style="margin-top:0">Your code</label><input class="field codein" id="jnCode" maxlength="24" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"><div id="jnNameBox" hidden><label for="jnName">Your first name</label><input class="field" id="jnName" maxlength="30" autocomplete="given-name"></div><div class="err" id="jnErr" role="alert"></div><button class="btn" id="jnGo">' + (pc() ? 'Connect this computer' : 'Connect this phone') + '</button>' + WG.face.button() + (pc() ? '<h2 style="margin-top:18px">Where do I get a code?</h2><ol class="steps"><li>Open Who\'s Got Who on a parent\'s phone.</li><li>Go to Settings, <b>Phones</b>, <b>Add a phone</b>.</li><li>Tap your own name, then type the code here.</li></ol><p class="dim sm">It works once. Only use a computer you trust.</p>' : '<p class="dim sm">A parent makes the code in Settings, Phones. It works once.</p>') + '</div></div>';
+  }
+  /* the address a code went to, kept so the page is still there after looking in the Mail app */
+  const mailed = () => { const j = st.mailIn; if (j && Date.now() - j.at < 900000 && Date.now() >= j.at) return j; st.mailIn = null; return null; };
+  function bindMailIn(enter) {
+    const e = $('#jmErr'), say = t => { e.textContent = t; }, net = 'That needs a connection. Try again.', bad = 'Something went wrong. Try again.';
+    const send = (a, b, after) => { b.disabled = true; say(''); WG.sync.post('in-code', { addr: a }).then(r => { b.disabled = false; if (!r.ok) return say(r.message || bad); st.mailIn = { a, at: Date.now() }; save(); after(); }, () => { b.disabled = false; say(net); }); };
+    if ($('#jmSend')) { $('#jmSend').onclick = () => { const a = $('#jmA').value.trim(); if (!a) return say('Type your email address'); send(a, $('#jmSend'), () => { render(); if ($('#jmC')) $('#jmC').focus(); }); }; $('#jmA').onkeydown = k => { if (k.key === 'Enter') $('#jmSend').click(); }; return; }
+    const a = mailed().a, go = $('#jmGo'), box = $('#jmNameBox');
+    $('#jmBack').onclick = () => { st.mailIn = null; save(); render(); }; $('#jmAgain').onclick = () => send(a, $('#jmAgain'), () => toast('Sent again. Use the newest code.', 4000));
+    const tryIt = who => {
+      const code = $('#jmC').value.trim(), name = $('#jmName').value.trim(); if (!code) return say('Type the code from the email'); if (!box.hidden && !name) return say('Type your first name');
+      go.disabled = true; say(''); WG.sync.post('in-ok', { addr: a, code, name, who, device: device() }).then(r => {
+        go.disabled = false; if (r.error === 'name') { box.hidden = false; $('#jmName').focus(); return; }
+        if (r.error === 'who') { const w = $('#jmWho'); w.hidden = false; w.innerHTML = '<div class="lb">Whose is this ' + (pc() ? 'computer' : 'phone') + '?</div><div class="chips">' + r.people.map(p => '<button data-jw="' + esc(p.mem) + '">' + esc(p.n) + '</button>').join('') + '</div>'; go.hidden = true; w.querySelectorAll('[data-jw]').forEach(b => { b.onclick = () => tryIt(b.dataset.jw); }); return; }
+        if (!r.ok) { go.hidden = false; $('#jmWho').hidden = true; return say(r.message || bad); } enter(r);
+      }, () => { go.disabled = false; say(net); });
+    };
+    go.onclick = () => tryIt(); $$('#jmC,#jmName').forEach(i => { i.onkeydown = k => { if (k.key === 'Enter') go.click(); }; });
   }
   function bindJoin() {
     if ($('#jnAny')) { $('#jnAny').onclick = () => { anyway = true; render(); }; return; }
-    const e = $('#jnErr'), b = $('#jnGo'), box = $('#jnNameBox');
     const enter = r => { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, setup: 1, alerts: 0, key: r.key, me: r.me }); M.load(null); view = 'today'; save(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); return WG.sync.run().then(() => WG.face.offer(r)); };
-    WG.face.bind(enter);
+    bindMailIn(enter); if (!$('#jnGo')) return; WG.face.bind(enter);
+    const e = $('#jnErr'), b = $('#jnGo'), box = $('#jnNameBox');
     b.onclick = () => {
       const code = $('#jnCode').value.trim(), name = $('#jnName').value.trim(); if (!code) { e.textContent = 'Type your code'; return; } if (!box.hidden && !name) { e.textContent = 'Type your first name'; return; }
       b.disabled = true; e.textContent = '';
@@ -89,7 +109,7 @@
   }
   /* take the family off this phone */
   function out(note) { st = fresh({ theme: st.theme, text: st.text, faceAsk: st.faceAsk, note: note || '' }); M.load(null); try { localStorage.removeItem(DATA); } catch (e) {} save(); closeSheet(); view = 'today'; SG = ''; render(true); }
-  function leave() { const n = M.waiting(); ask('Disconnect this phone?', (n ? U.n(n, 'change') + ' not sent yet will be lost. ' : '') + 'The schedule comes off this phone. To come back you need ' + WG.face.NAME + ', if you turned it on, or a new code from a parent. If this is the only parent phone, add another one first.', 'Disconnect', () => { WG.sync.post('leave').catch(() => {}); WG.alerts.drop(); out(''); }); }
+  function leave() { const n = M.waiting(); ask('Disconnect this phone?', (n ? U.n(n, 'change') + ' not sent yet will be lost. ' : '') + 'The schedule comes off this phone. To come back you need ' + WG.face.NAME + ', if you turned it on, a code sent to your email, or a new code from a parent. If this is the only parent phone, add another one first.', 'Disconnect', () => { WG.sync.post('leave').catch(() => {}); WG.alerts.drop(); out(''); }); }
 
   /* ---------- settings: a short menu, each part on its own page ---------- */
   function settingsHtml() {

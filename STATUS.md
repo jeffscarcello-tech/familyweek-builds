@@ -1,25 +1,28 @@
 # Who's Got Who: status
 
-Last updated December 31, 2026.
+Last updated January 1, 2027.
 
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec31-t27` (3.1.1, what's new shows once), Worker `l13` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `jan01-t28` (3.2, get in by email), Worker `l14` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec31-t27` (3.1.1, same file as the test site, since December 31, 2026 with Jeff's yes), Worker `l13` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec31-t27` (3.1.1, since December 31, 2026 with Jeff's yes), Worker `l13` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; both site Workers every minute since l12: phone alerts every minute, calendars at :15 and :45, emails at :00, :15, :30 and :45), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
-Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links and the key phone alerts are signed with; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
+Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links and the key phone alerts are signed with; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`), and from l14, on the live site only and not made yet, `OWNER_EMAIL` (the one address that can start the empty family by email).
 Email sender: `whosgotwho@shotpulse.app`.
 
 ## Next versions
-App `t27`, Worker `l14`, updater `u3`.
+App `t29`, Worker `l15`, updater `u3`.
 
 ## Waiting on Jeff
 - A try of Phone alerts on a real iPhone. It is the one part no test here can reach.
+- A yes for 3.2 on the live site, with the address to put in `OWNER_EMAIL`. Without that secret nobody can start the empty live site by email. Order: secret, Worker, then `test/` to `live/`.
 
 ## Done
+**`jan01-t28`, version 3.2, Worker `l14`, on the test site only:** get in with an email address. Jeff could not get in because the first page only took a code. Now: type an address, get a 6-digit code, in (`mailed`, `bindMailIn` in `js/app.js`; `mailIn`, `whoseAddr` in `workers/loader.js`). Only addresses the family knows get an email: one confirmed for daily emails, one a parent typed in Settings, Phones, Get in by email (new table `way`), or `OWNER_EMAIL`. Any other address gets the same answer. Codes: 15 minutes, 5 tries, once, kept hashed (new table `mailin`). Removing a phone can turn its person's email way off. Codes from a parent and Face ID work as before. Not tested: a real email from this page, a real iPhone.
+
 **Worker `l13`, on test and live (Jeff's yes, December 30, 2026):** a calendar link copied without its beginning (`//www…`, `www…`) or in quotes is accepted (`cleanLink` in `workers/loader.js`). Worker only, so no new app build: the copy inside `app.json` is still l12, and the next build brings l13 along. Uploaded as exact replacements on the running l12; SHA-256 without the final line break `24122aec9701…`. All suites pass. Not tested: a real calendar link.
 
 **`dec31-t26`, version 3.1, Worker `l13` (not changed), on test and live (Jeff's yes, December 31, 2026):** up to three plain lines on what is new above Update now, and once after updating.
