@@ -2,14 +2,15 @@
 // Who's Got Who site Worker (loader): serves the app installed in D1 by whosgotwho-updater,
 // keeps the family's records, and decides what each phone may see.
 // Settings you might change are right here:
-const LOADER = 'l13';
+const LOADER = 'l14';
 const APP_KIND = 'whosgotwho';
 const MAX_PHONES = 15;      // phones that can be connected
 const INVITE_HOURS = 48;    // "Add a phone" codes work this long, once
 const BAD_CODES = 10;       // wrong codes allowed per network per hour
 // Set in Cloudflare, never here: SETUP_CODE (first parent phone, works once), ADMIN_PASSWORD (backup install page), SUPPORT_EMAIL,
 // LINK_KEY (locks the saved calendar links and the key phone alerts are signed with; changing it means adding the calendars again),
-// RESEND_API_KEY (sends the emails), MAIL_ONLY_TO (who may get email: addresses with commas, or the word anyone; empty means nobody)
+// RESEND_API_KEY (sends the emails), MAIL_ONLY_TO (who may get email: addresses with commas, or the word anyone; empty means nobody),
+// OWNER_EMAIL (may be left out: the one address that can start an empty family by email)
 const MAIL_FROM = "Who's Got Who <whosgotwho@shotpulse.app>";
 /* the app's own schedule code, put in by worker.mjs */
 /*__SHARED__*/
@@ -64,6 +65,8 @@ async function ensure(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS src (id TEXT PRIMARY KEY, enc TEXT NOT NULL, host TEXT NOT NULL, cfg TEXT NOT NULL, ok INTEGER NOT NULL, err TEXT NOT NULL, busy INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS srcev (src TEXT NOT NULL, k TEXT NOT NULL, base TEXT NOT NULL, ev TEXT NOT NULL, miss INTEGER NOT NULL, PRIMARY KEY (src, k))'),
     db.prepare("CREATE TABLE IF NOT EXISTS mailset (mem TEXT PRIMARY KEY, addr TEXT NOT NULL DEFAULT '', t TEXT NOT NULL DEFAULT '06:30', live INTEGER NOT NULL DEFAULT 0, want TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0, exp INTEGER NOT NULL DEFAULT 0, tok TEXT NOT NULL, site TEXT NOT NULL, u INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0)"),
+    db.prepare('CREATE TABLE IF NOT EXISTS way (mem TEXT PRIMARY KEY, addr TEXT NOT NULL)'),
+    db.prepare("CREATE TABLE IF NOT EXISTS mailin (k TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0, exp INTEGER NOT NULL, n INTEGER NOT NULL, hr INTEGER NOT NULL)"),
     db.prepare('CREATE TABLE IF NOT EXISTS mailed (k TEXT PRIMARY KEY, at INTEGER NOT NULL, st TEXT NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS face (id TEXT PRIMARY KEY, mem TEXT NOT NULL, k TEXT NOT NULL, cnt INTEGER NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, last INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS facephone (face TEXT NOT NULL, phone TEXT NOT NULL, PRIMARY KEY (face, phone))'),
@@ -137,7 +140,7 @@ async function sync(env, me, b) {
     st.push(putField(db, c.id, c.f, c.v, c.u, me.id));
   }
   for (let i = 0; i < st.length; i += 50) await db.batch(st.slice(i, i + 50));
-  for (const m of drop) await db.batch([db.prepare('DELETE FROM push WHERE phone IN (SELECT id FROM phone WHERE mem = ?1)').bind(m), db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m), db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(m), db.prepare('DELETE FROM feed WHERE mem = ?1').bind(m), db.prepare('DELETE FROM face WHERE mem = ?1').bind(m)]);
+  for (const m of drop) await db.batch([db.prepare('DELETE FROM push WHERE phone IN (SELECT id FROM phone WHERE mem = ?1)').bind(m), db.prepare('UPDATE phone SET gone = 1 WHERE mem = ?1').bind(m), db.prepare('DELETE FROM invite WHERE mem = ?1').bind(m), db.prepare('DELETE FROM mailset WHERE mem = ?1').bind(m), db.prepare('DELETE FROM way WHERE mem = ?1').bind(m), db.prepare('DELETE FROM feed WHERE mem = ?1').bind(m), db.prepare('DELETE FROM face WHERE mem = ?1').bind(m)]);
   const since = Math.max(0, Math.floor(+b.since || 0)), t = await top(db), who = { id: me.id, mem: me.mem, role: me.role };
   const base = { ok: true, me: who, refused, now: Date.now(), support: env.SUPPORT_EMAIL || '' };
   if (since === t) return Object.assign(base, { rows: [], top: t });
@@ -156,6 +159,59 @@ async function newPhone(db, mem, dev) {
   await db.prepare('INSERT INTO phone (id, mem, dev, keyhash, created, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?5)').bind(id, mem, dev, await sha('wgkey:' + key), now).run();
   return { ok: true, key, me: { id, mem }, face: !!(await db.prepare('SELECT id FROM face WHERE mem = ?1 LIMIT 1').bind(mem).first()) };
 }
+/* the parent with this first name, made if there is none yet */
+async function parentNamed(db, name) {
+  const rows = (await db.prepare("SELECT a.id AS id, a.v AS v FROM fld a JOIN fld r ON r.id = a.id AND r.f = 'role' AND r.v = '\"parent\"' WHERE a.f = 'n' AND NOT EXISTS (SELECT 1 FROM fld d WHERE d.id = a.id AND d.f = '_del' AND d.v = 'true')").all()).results || [];
+  const old = rows.find(r => String(parse(r.v)).toLowerCase() === name.toLowerCase()), mem = old ? old.id : 'm_' + rand(12);
+  if (!old) { const u = Date.now(); await db.batch([['n', name], ['role', 'parent'], ['drv', true], ['c', rows.length], ['o', u]].map(x => putField(db, mem, x[0], x[1], u, 'setup'))); }
+  return mem;
+}
+/* ---------- getting in with an email address ----------
+   Only an address the family already knows gets a code: one a parent confirmed for their emails (mailset), one a parent typed for somebody
+   (way), or the owner's (OWNER_EMAIL, a secret), who can also start an empty family. Any other address gets the very same answer and no
+   email, so nobody can find out who is in here. An empty address in way means a parent turned email off for that person. */
+const ADDR = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/, cleanAddr = a => { a = String(a || '').trim().toLowerCase(); return a.length <= 120 && ADDR.test(a) ? a : ''; }, IN_MINUTES = 15;
+async function whoseAddr(env, a) {
+  const db = env.DB, gone = "NOT EXISTS (SELECT 1 FROM fld d WHERE d.id = q.mem AND d.f = '_del' AND d.v = 'true')";
+  const all = (await db.prepare("SELECT q.mem AS mem, n.v AS n, w.addr AS w FROM (SELECT mem FROM mailset WHERE LOWER(addr) = ?1 UNION SELECT mem FROM way WHERE addr = ?1) q JOIN fld n ON n.id = q.mem AND n.f = 'n' LEFT JOIN way w ON w.mem = q.mem WHERE " + gone + ' ORDER BY n.v').bind(a).all()).results || [];
+  const on = all.filter(x => x.w !== '').map(x => ({ mem: x.mem, n: String(parse(x.n)) })); let owner = false;
+  if (!on.length && String(env.OWNER_EMAIL || '').trim().toLowerCase() === a) owner = !all.length || !(await db.prepare("SELECT p.id FROM phone p JOIN fld r ON r.id = p.mem AND r.f = 'role' AND r.v = '\"parent\"' WHERE p.gone = 0 LIMIT 1").first());   // turned off after a lost phone: only when no parent is left to help
+  return { on, owner };
+}
+async function mailIn(request, env, op, ctx) {
+  const db = env.DB, now = Date.now(), no = (error, message, st) => json({ error, message }, st || 400); let b; try { b = await body(request, 2000); } catch (e) { return json({ error: 'bad' }, 400); }
+  const a = cleanAddr(b.addr); if (!a) return no('addr', 'That does not look like an email address.'); const k = await sha('in:' + a);
+  if (op === 'in-code') {
+    if (!env.RESEND_API_KEY || !env.MAIL_ONLY_TO) return no('setup', NOMAIL.setup);
+    const s = await strikes(db, request, 'in'); if (s.n >= 12) return no('locked', 'That is a lot of emails. Try again in an hour.', 429); await s.add();
+    const hr = Math.floor(now / 3600000), r = await db.prepare("INSERT INTO mailin (k, exp, n, hr) VALUES (?1, ?2, 1, ?3) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN hr = excluded.hr THEN n + 1 ELSE 1 END, hr = excluded.hr RETURNING n").bind(k, now + IN_MINUTES * 60000, hr).first();
+    if (r.n > 5) return no('locked', 'That is a lot of emails. Use the newest code, or try again in an hour.', 429);
+    /* after the answer, so how long it takes says nothing about the address either */
+    const later = (async () => {
+      await db.prepare('DELETE FROM mailin WHERE exp < ?1').bind(now - 7200000).run(); const w = await whoseAddr(env, a); if (!w.on.length && !w.owner) return;
+      const c = rand(6, '0123456789'); await db.prepare('UPDATE mailin SET code = ?2, tries = 0, exp = ?3 WHERE k = ?1').bind(k, await sha('in:' + a + ':' + c), now + IN_MINUTES * 60000).run();
+      await send(env, a, withFamily([], W => W.code(c)), 'wgw-in-' + rand(24));
+    })().catch(e => console.error('in', e && e.message)); if (ctx && ctx.waitUntil) ctx.waitUntil(later); else await later;
+    return json({ ok: true });
+  }
+  const s = await strikes(db, request, 'join'); if (s.n >= BAD_CODES) return no('locked', 'Too many tries from this network. Try again in an hour.', 429);
+  const wrong = async () => { await s.add(); return no('code', 'That code is not right, or it has run out. Check the newest email.'); };
+  /* a try is counted before it is checked, so guesses sent all at once do not get extra tries */
+  const row = await db.prepare("UPDATE mailin SET tries = tries + 1 WHERE k = ?1 AND code != '' AND tries < 5 AND exp > ?2 RETURNING code").bind(k, now).first();
+  if (!row || !same(row.code, await sha('in:' + a + ':' + String(b.code || '').replace(/\D/g, '')))) return wrong();
+  const more = async x => { await db.prepare('UPDATE mailin SET tries = 0 WHERE k = ?1').bind(k).run(); return json(x, 400); };   // the code is right and still good
+  const w = await whoseAddr(env, a), name = cleanName(b.name), me = w.on.length === 1 ? w.on[0] : w.on.find(x => x.mem === b.who); if (!w.on.length && !w.owner) return wrong();
+  if (w.on.length && !me) return more({ error: 'who', people: w.on }); if (!w.on.length && !name) return more({ error: 'name', message: 'What is your first name?' });
+  if ((await db.prepare('SELECT COUNT(*) AS n FROM phone WHERE gone = 0').first()).n >= MAX_PHONES) { await more({}); return tooMany(); }
+  if (!await db.prepare("UPDATE mailin SET code = '' WHERE k = ?1 AND code = ?2 RETURNING k").bind(k, row.code).first()) return wrong();
+  let mem = me && me.mem; if (!mem) { mem = await parentNamed(db, name); await db.prepare('INSERT OR REPLACE INTO way (mem, addr) VALUES (?1, ?2)').bind(mem, a).run(); }
+  return json(await newPhone(db, mem, cleanName(b.device) || 'Phone'));
+}
+/* for parents: who can get in by email. An address a parent confirmed for their own emails is not shown to the others. */
+async function ways(db) {
+  const w = {}; ((await db.prepare("SELECT mem FROM mailset WHERE addr != ''").all()).results || []).forEach(r => { w[r.mem] = { own: true }; });
+  ((await db.prepare('SELECT mem, addr FROM way').all()).results || []).forEach(r => { w[r.mem] = r.addr ? { addr: r.addr } : { off: true }; }); return w;
+}
 async function join(request, env) {
   const db = env.DB, s = await strikes(db, request, 'join');
   if (s.n >= BAD_CODES) return json({ error: 'locked', message: 'Too many tries from this network. Try again in an hour.' }, 429);
@@ -171,10 +227,7 @@ async function join(request, env) {
     if (n.n >= MAX_PHONES) return tooMany();
     const got = await db.prepare("INSERT INTO appmeta (k, v) VALUES (?1, '1') ON CONFLICT(k) DO NOTHING RETURNING k").bind(k).first();
     if (!got) return wrong('That code was already used. Ask a parent for a new one.');
-    const rows = (await db.prepare("SELECT a.id AS id, a.v AS v FROM fld a JOIN fld r ON r.id = a.id AND r.f = 'role' AND r.v = '\"parent\"' WHERE a.f = 'n' AND NOT EXISTS (SELECT 1 FROM fld d WHERE d.id = a.id AND d.f = '_del' AND d.v = 'true')").all()).results || [];
-    const old = rows.find(r => String(parse(r.v)).toLowerCase() === name.toLowerCase()), mem = old ? old.id : 'm_' + rand(12);
-    if (!old) { const u = Date.now(); await db.batch([['n', name], ['role', 'parent'], ['drv', true], ['c', rows.length], ['o', u]].map(x => putField(db, mem, x[0], x[1], u, 'setup'))); }
-    return json(await newPhone(db, mem, dev));
+    return json(await newPhone(db, await parentNamed(db, name), dev));
   }
   const h = await sha('inv:' + code), inv = code.length === 8 ? await db.prepare('SELECT mem, exp, used FROM invite WHERE code = ?1').bind(h).first() : null;
   if (!inv) return wrong('That code is not right. Check it and try again.');
@@ -658,10 +711,11 @@ const dropFaces = (db, phone) => [db.prepare('DELETE FROM face WHERE id IN (SELE
 
 /* ---------- API ---------- */
 const phones = async (db, me) => ((await db.prepare('SELECT id, mem, dev, created, seen, EXISTS (SELECT 1 FROM feed WHERE feed.mem = phone.mem) AS link FROM phone WHERE gone = 0 ORDER BY created').all()).results || []).map(p => Object.assign(p, { me: p.id === me.id, link: !!p.link }));
-async function api(request, env, op) {
+async function api(request, env, op, ctx) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   const db = env.DB; await ensure(db);
   if (op === 'join') return join(request, env);
+  if (op === 'in-code' || op === 'in-ok') return mailIn(request, env, op, ctx);
   if (op === 'face-go' || op === 'face-in') return pkSignIn(request, env, op);
   const me = await whoIs(request, env); if (me.err) return me.err;
   try {
@@ -673,7 +727,13 @@ async function api(request, env, op) {
     if (me.role !== 'parent') return json({ error: 'parents', message: 'Only a parent can do that.' }, 403);
     if (op.startsWith('cal-')) return await calendars(env, op, b, request);
     if (/^(mail|feed)-/.test(op)) return await mine(env, me, op, b, request);
-    if (op === 'phones') return json({ ok: true, phones: await phones(db, me) });
+    if (op === 'phones') return json({ ok: true, phones: await phones(db, me), ways: await ways(db) });
+    if (op === 'way-set') {   // an address for somebody, or '' to turn email off for them
+      const mem = String(b.mem || ''), a = b.addr ? cleanAddr(b.addr) : '', m = await db.prepare("SELECT (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = 'n') AS n, (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = '_del' AND v = 'true') AS d").bind(mem).first();
+      if (mem[0] !== 'm' || !m.n || m.d) return json({ error: 'person', message: 'Add this person to the family first.' }, 400);
+      if (b.addr && !a) return json({ error: 'addr', message: 'That does not look like an email address.' }, 400); if (a && !mayMail(env, a)) return json({ error: 'only', message: NOMAIL.only }, 400);
+      await db.prepare('INSERT OR REPLACE INTO way (mem, addr) VALUES (?1, ?2)').bind(mem, a).run(); return json({ ok: true, ways: await ways(db) });
+    }
     if (op === 'invite') {
       const mem = String(b.mem || ''), m = await db.prepare("SELECT (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = 'n') AS n, (SELECT COUNT(*) FROM fld WHERE id = ?1 AND f = '_del' AND v = 'true') AS d").bind(mem).first();
       if (mem[0] !== 'm' || !m.n || m.d) return json({ error: 'person', message: 'Add this person to the family first.' }, 400);
@@ -683,7 +743,7 @@ async function api(request, env, op) {
       return json({ ok: true, code, exp });
     }
     if (op === 'remove-phone') { const id = String(b.id || ''); /* a lost phone: codes made on it stop too, and its owner's calendar link if asked */
-      await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(id), db.prepare('DELETE FROM push WHERE phone = ?1').bind(id), db.prepare('DELETE FROM alerted WHERE phone = ?1').bind(id), db.prepare('DELETE FROM invite WHERE used = 0')].concat(b.link === true ? [db.prepare('DELETE FROM feed WHERE mem = (SELECT mem FROM phone WHERE id = ?1)').bind(id)] : [], dropFaces(db, id))); return json({ ok: true, phones: await phones(db, me) }); }
+      await db.batch([db.prepare('UPDATE phone SET gone = 1 WHERE id = ?1').bind(id), db.prepare('DELETE FROM push WHERE phone = ?1').bind(id), db.prepare('DELETE FROM alerted WHERE phone = ?1').bind(id), db.prepare('DELETE FROM invite WHERE used = 0')].concat(b.link === true ? [db.prepare('DELETE FROM feed WHERE mem = (SELECT mem FROM phone WHERE id = ?1)').bind(id)] : [], b.way === true ? [db.prepare("INSERT OR REPLACE INTO way (mem, addr) SELECT mem, '' FROM phone WHERE id = ?1").bind(id)] : [], dropFaces(db, id))); return json({ ok: true, phones: await phones(db, me), ways: await ways(db) }); }
     return json({ error: 'unknown' }, 404);
   } catch (e) {
     const big = e && e.message === 'too_big';
@@ -808,9 +868,9 @@ async function adminInstall(request, env) {
 export default {
   /* every minute: phone alerts that are due. The calendars at :15 and :45, and any email that is due every 15 minutes. Trouble with one never stops the others. */
   async scheduled(event, env, ctx) { const q = event && event.scheduledTime ? new Date(event.scheduledTime).getUTCMinutes() : 15; ctx.waitUntil((async () => { await alertRun(env).catch(e => console.error('alerts', e && e.message)); if (q % 30 === 15) await checkAll(env).catch(e => console.error('calendars', e && e.message)); if (q % 15 === 0) await mailRun(env).catch(e => console.error('emails', e && e.message)); })()); },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const p = new URL(request.url).pathname;
-    if (p.startsWith('/api/') && p !== '/api/health') return api(request, env, p.slice(5));
+    if (p.startsWith('/api/') && p !== '/api/health') return api(request, env, p.slice(5), ctx);
     let m; if ((m = /^\/cal\/([A-Za-z0-9]{40})\.ics$/.exec(p)) && /^(GET|HEAD)$/.test(request.method)) return feed(env, m[1]);
     if ((m = /^\/off\/([A-Za-z0-9]{32})$/.exec(p))) return offPage(request, env, m[1]);
     if (p === '/robots.txt') return res('User-agent: *\nDisallow: /\n', 'text/plain');

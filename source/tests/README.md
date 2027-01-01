@@ -9,6 +9,7 @@
 - `browser/cal.test.mjs`: the same on the screens, with two parents and a kid.
 - `mail.test.mjs`: address codes, morning, night-before and Sunday emails, once only, mail trouble, turning off, the calendar file and cancelled links. The mail service is made up: no test can send a real email.
 - `browser/mail.test.mjs`: the same on the screens.
+- `in.test.mjs`, `browser/in.test.mjs`: getting in with an email address: who may, guessing, limits, one address for two people, a lost phone, the owner starting an empty family.
 - `alert.test.mjs`: phone alerts from the records to a made-up phone that checks the signature and opens them: when, to whom, once only, night time, trouble, phones removed.
 - `paste.test.mjs`: reading made-up coaches' messages.
 - `browser/new.test.mjs`: team jobs, on my way and got them, a pasted message, the Phone alerts page, and an alert in the real service worker.

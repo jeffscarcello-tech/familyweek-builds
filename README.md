@@ -25,7 +25,8 @@ This repo is public. No real names, teams, places, emails, keys or calendar link
 - **Face ID (passkeys):** `js/face.js` and the "Face ID" part of `workers/loader.js` (tables `face`, `facephone`, `pkch`), copied from CrankPulse. A key belongs to a person and works on one web address only. Removing a phone also removes every key added on it or used from it.
 - **Private calendar link:** `/cal/<secret>.ics`, one per parent, shown once, only its fingerprint is kept.
 - **The Worker** is put together by `source/worker.mjs`: `loader.js` with the app's own schedule code inside. Never upload `loader.js` alone.
-- **Lost every parent phone:** put a new `SETUP_CODE` on the Worker and join with the same first name.
+- **Lost every parent phone:** put a new `SETUP_CODE` on the Worker and join with the same first name. Or type the `OWNER_EMAIL` address on the first page, if that secret is set.
+- **Getting in by email:** `mailIn` in `workers/loader.js`. Never tell the person whether an address is known: same answer, same limits, the email goes out after the answer.
 
 ## Build and test
 - **What's new** (Dec 31 2026): every new version needs an entry at the top of `source/news.json`: none to three short, plain lines on what users can now do or what is fixed. Behind-the-scenes changes: leave the list empty (`"t": []`). The build stops when the entry is missing. The lines show above Update now, and once after updating (`source/whatsnew.js`); new people see nothing. No server part: the build adds the lines to the end of `sw.js`, and an older page reads them there. Test: `node source/tests/browser/whatsnew.test.mjs`; the other tests switch the list off. Nobody reads a list twice (Dec 31, Jeff's report): what was shown above Update now does not come again after the update (`<key>_told`), and an older build named by a server copy that lags is not offered as new (`WhatsNew.now`).

@@ -7,7 +7,7 @@
     ['places', 'Add your places', 'With how long the drive takes', M.all('p').length > 0],
     ['cals', 'Add your calendars', 'A team app link or a league schedule', M.all('c').some(c => c.v)],
     ['add', 'Add the first event', 'Then it shows here', M.all('e').length > 0],
-    ['phones', 'Add the other phones', 'Each one joins with a code', did.phones],
+    ['phones', 'Add the other phones', 'Each one joins with an email or a code', did.phones],
     ['mail', 'Get the daily email', 'The night before or that morning', did.mail]]; };
   const on = () => { const s = A().st(); return A().parent() && (s.setup > 0 || (s.setup == null && !M.all('e').length)); };
   /* the whole list while there is nothing yet or when asked for. After that only what is left; not a step nobody has checked yet. */
