@@ -145,7 +145,7 @@
   }
 
   /* ---------- updates: the server says which build is current ---------- */
-  const liveBuild = () => fetch('/api/health?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('http'); return r.json(); }).then(j => j.build);
+  const liveBuild = () => fetch('/api/health?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('http'); return r.json(); }).then(j => WhatsNew.now(j.build));
   function applyUpdate(build) {
     st.updTo = build; save(); let gone = false; const go = () => { if (gone) return; gone = true; caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('whosgotwho-') === 0).map(k => caches.delete(k)))).catch(() => {}).then(() => location.reload()); };
     if (!('serviceWorker' in navigator)) return go(); setTimeout(go, 4000); navigator.serviceWorker.getRegistration().then(reg => (reg ? reg.update().catch(() => {}) : 0)).then(go, go);

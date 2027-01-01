@@ -5,7 +5,7 @@ Last updated December 31, 2026.
 ## Installed now
 | What | Where | Version | Check |
 |---|---|---|---|
-| Test site | https://whosgotwhotest.shotpulse.app | app `dec31-t26` (3.1), Worker `l13` | `/api/health` |
+| Test site | https://whosgotwhotest.shotpulse.app | app `dec31-t27` (3.1.1, what's new shows once), Worker `l13` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
 | Live site | https://whosgotwho.shotpulse.app | app `dec31-t26` (3.1, same file as the test site), Worker `l13` | `/api/health` |
 
