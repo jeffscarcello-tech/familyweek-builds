@@ -7,7 +7,7 @@ Last updated December 31, 2026.
 |---|---|---|---|
 | Test site | https://whosgotwhotest.shotpulse.app | app `dec31-t27` (3.1.1, what's new shows once), Worker `l13` | `/api/health` |
 | Updater | https://whosgotwho-updater.shotpulse.app | `u2` | open the address |
-| Live site | https://whosgotwho.shotpulse.app | app `dec31-t26` (3.1, same file as the test site), Worker `l13` | `/api/health` |
+| Live site | https://whosgotwho.shotpulse.app | app `dec31-t27` (3.1.1, same file as the test site, since December 31, 2026 with Jeff's yes), Worker `l13` | `/api/health` |
 
 Cloudflare, all made for this app: Workers `whosgotwhotest` and `whosgotwho-updater` (every 5 minutes; both site Workers every minute since l12: phone alerts every minute, calendars at :15 and :45, emails at :00, :15, :30 and :45), database `whosgotwhotest` (`c3fe148b-9614-4246-8b00-1e1f5fc63b45`), and the two addresses above.
 Secrets, stored only in Cloudflare: `SETUP_CODE`, `ADMIN_PASSWORD`, `LINK_KEY` (locks the calendar links and the key phone alerts are signed with; changing it means adding every calendar again), `SUPPORT_EMAIL`, `HOOK_SECRET`, `RESEND_API_KEY` (Resend key "whosgotwho test (send only)", for shotpulse.app only), `MAIL_ONLY_TO` (the one address the test site may email; for live, the word `anyone`).
